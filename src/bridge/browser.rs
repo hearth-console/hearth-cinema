@@ -106,6 +106,7 @@ pub mod ffi {
     #[namespace = "hearth::Browse"]
     enum Download {
         Waiting,
+        WaitingForWifi,
         Copying,
         Downloaded,
         NoRoom,
@@ -182,6 +183,7 @@ pub mod ffi {
         ConfirmButton,
         Drives,
         Updates,
+        MobileData,
     }
 
     /// Of the subtitles.

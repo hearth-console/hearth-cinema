@@ -48,7 +48,7 @@ Item {
         anchors.left: card.right
         anchors.leftMargin: 36 * root.metrics.unit
         anchors.right: button.left
-        anchors.rightMargin: anchors.leftMargin
+        anchors.rightMargin: root.metrics.upright ? root.metrics.space2 : anchors.leftMargin
         anchors.verticalCenter: card.verticalCenter
         spacing: 6 * root.metrics.unit
 
@@ -69,6 +69,7 @@ Item {
         }
 
         Row {
+            width: parent.width
             spacing: root.metrics.space2
 
             Label {
@@ -108,16 +109,20 @@ Item {
             Label {
                 id: status
 
-                width: implicitWidth
+                width: Math.min(implicitWidth, parent.width - x)
                 visible: text !== ""
                 text: {
                     const progress = DownloadWords.progress(root.download);
-                    if (progress === "")
-                        return "";
-                    //: Said of an episode, with its size on the disk.
-                    return (root.download.state === Browse.Downloaded ? qsTr("Downloaded, %1") :
-                        //: Said of an episode, with how far it is or why it waits.
-                        qsTr("Download: %1")).arg(progress);
+                    switch (root.download.state) {
+                    case Browse.Downloaded:
+                        //: Said of an episode, with its size on the disk.
+                        return qsTr("Downloaded, %1").arg(progress);
+                    case Browse.Copying:
+                        //: Said of an episode, with how far it is.
+                        return qsTr("Download: %1").arg(progress);
+                    default:
+                        return progress;
+                    }
                 }
             }
         }

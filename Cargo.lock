@@ -1312,6 +1312,7 @@ dependencies = [
  "hearth-design",
  "hearth-kit",
  "hearth-qt-build",
+ "jni",
  "serde",
  "tempfile",
  "tracing",

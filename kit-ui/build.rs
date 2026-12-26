@@ -54,6 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .cpp_file("cpp/awake_android.cpp")
             .cpp_file("cpp/drives_android.cpp")
             .cpp_file("cpp/stage_android.cpp")
+            .cpp_file("cpp/transfers_android.cpp")
             .cpp_file("cpp/updates_android.cpp"),
         "windows" => builder
             .cpp_file("cpp/awake_windows.cpp")

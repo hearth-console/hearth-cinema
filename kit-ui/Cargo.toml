@@ -22,6 +22,9 @@ hearth-kit.workspace = true
 serde.workspace = true
 tracing.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+
 [build-dependencies]
 cxx-qt-build = "0.10"
 hearth-qt-build.workspace = true

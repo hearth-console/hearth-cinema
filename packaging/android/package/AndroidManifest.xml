@@ -8,6 +8,13 @@
          descriptions beside the films, once the viewer agrees. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Downloads go on while the application is not shown, say so in a
+         notification, and leave mobile data alone. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- For its own updates. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
@@ -51,5 +58,16 @@
                 android:name="android.app.background_running"
                 android:value="true" />
         </activity>
+        <service
+            android:name="io.github.hearth_console.kit.TransferJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <service
+            android:name="io.github.hearth_console.kit.TransferService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+        <receiver
+            android:name="io.github.hearth_console.kit.Transfers$Cancel"
+            android:exported="false" />
     </application>
 </manifest>

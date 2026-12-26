@@ -40,6 +40,8 @@ pub mod title;
 pub mod title_page;
 pub mod tone;
 pub mod tracks;
+#[cfg(target_os = "android")]
+pub mod transfers;
 pub mod tv;
 pub mod twins;
 

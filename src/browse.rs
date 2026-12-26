@@ -125,6 +125,8 @@ pub enum Wish {
     /// Remove these copies: the viewer has confirmed it.
     Remove(Vec<String>),
     Leave,
+    /// The downloads may use mobile data from now on, or not.
+    AllowMobileData(bool),
 }
 
 /// Of a touch: no button is down, so nothing repeats it.
@@ -760,6 +762,7 @@ impl Browse {
                 Done::Alone => Some(Wish::BeAlone),
                 Done::AsksForDrives => Some(Wish::AskForDrives),
                 Done::SeesUpdates => Some(Wish::ShowUpdates),
+                Done::AllowsMobileData(is_allowed) => Some(Wish::AllowMobileData(is_allowed)),
                 Done::LeftAccount => Some(Wish::Relink),
             };
         }
@@ -1454,6 +1457,7 @@ mod tests {
             Some(ConfirmButton::Printed),
             None,
             false,
+            None,
         );
         for button in [Button::Up, Button::Left, Button::Left, Button::Confirm] {
             viewer.press(button);

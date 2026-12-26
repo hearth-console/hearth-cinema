@@ -41,7 +41,7 @@ impl Copier {
                     self.settle(&about, halt, &mut rests);
                 }
             }
-            (self.shared.report)();
+            self.shared.report();
         }
     }
 
@@ -62,7 +62,7 @@ impl Copier {
             let mut downloads = state.downloads.iter();
             let pending = downloads.find(|it| it.stage == Stage::Pending);
             let next = pending.zip(state.account.clone());
-            if let (Some((download, account)), None, false) = (next, rest, state.is_held) {
+            if let (Some((download, account)), None, false) = (next, rest, state.is_stopped()) {
                 let about = Box::new(download.about.clone());
                 state.current = Some(about.video.clone());
                 return Some(Job::Copy(account, about));
@@ -91,6 +91,12 @@ impl Copier {
                     return;
                 }
                 kept.retain(|it| !state.is_to_remove(&viewer, &it.about.video));
+                state.is_reading = false;
+                if mem::take(&mut state.is_cancelled) {
+                    let given_up = kept.extract_if(.., |it| it.stage == Stage::Pending);
+                    let chores = given_up.map(|it| Chore::Remove(viewer.clone(), it.about.video));
+                    state.chores.extend(chores);
+                }
                 let asked_meanwhile = mem::replace(&mut state.downloads, kept);
                 for download in asked_meanwhile {
                     if state.find(&download.about.video).is_none() {
@@ -191,6 +197,7 @@ impl Copy<'_> {
         let mut pictures = Vec::new();
         let subtitles = given(server.subtitles(session, &about.video))?;
         for (place, file) in subtitles.into_iter().flatten().enumerate() {
+            go_on(self.shared, about)?;
             let extension = file.location.rsplit('.').next().unwrap_or_default();
             let name = format!("subtitles-{place}.{extension}");
             if let Some(content) = given(server.subtitles_file(&file.location))? {
@@ -201,10 +208,12 @@ impl Copy<'_> {
                 });
             }
         }
+        go_on(self.shared, about)?;
         if let Some(course) = given(server.course(session, &about.video))? {
             (about.intro, about.credits) = (course.intro, course.credits);
         }
         for (kind, of, version, file) in about.pictures() {
+            go_on(self.shared, about)?;
             let picture = Picture {
                 kind,
                 of: of.to_owned(),
@@ -224,12 +233,19 @@ impl Copy<'_> {
     /// Changes what is told of it, unless the copy is to stop.
     fn change(&self, change: impl FnOnce(&mut Download)) -> Result<(), Halt> {
         let mut state = self.shared.state();
-        if state.is_closed || state.is_held || !state.chores.is_empty() {
+        if state.is_closed || state.is_stopped() || !state.chores.is_empty() {
             return Err(Halt::Stopped);
         }
         change(state.same(&self.about).ok_or(Halt::Stopped)?);
         Ok(())
     }
+}
+
+/// Fails once the server is to be left alone, before it is asked for more.
+fn go_on(shared: &Shared, about: &About) -> Result<(), Halt> {
+    let mut state = shared.state();
+    let is_wanted = !state.is_closed && !state.is_stopped() && state.same(about).is_some();
+    is_wanted.then_some(()).ok_or(Halt::Stopped)
 }
 
 impl Copying for Copy<'_> {
@@ -256,7 +272,7 @@ impl Copying for Copy<'_> {
         })?;
         if self.told.elapsed() >= TOLD_EVERY {
             self.told = Instant::now();
-            (self.shared.report)();
+            self.shared.report();
         }
         Ok(())
     }

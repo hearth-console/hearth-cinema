@@ -68,6 +68,7 @@ The same action or state has the same words in every application, and those of H
 | Recently added | Ajoutés récemment | In the gender of what the row holds |
 | Downloaded | Téléchargés | A row, or what is told of one item; in the gender of what it holds |
 | Waiting | En attente | A download that has not started |
+| Waiting for Wi-Fi | En attente du Wi-Fi | A download that does not use mobile data |
 | On the USB drive | Sur la clé USB | |
 | Not enough space | Pas assez d’espace | |
 | Not allowed by your server | Refusé par votre serveur | A download |

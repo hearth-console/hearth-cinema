@@ -16,8 +16,9 @@ use ureq::{Body, RequestBuilder};
 
 use crate::http::Error;
 
-/// How much of a file is asked for at once, in bytes.
-const STEP: u64 = 32 << 20;
+/// How much of a file is asked for at once, in bytes: little enough to arrive
+/// within the time that a request is given, on a slow network too.
+const STEP: u64 = 4 << 20;
 const BUFFER: usize = 256 << 10;
 /// What the disk keeps free for all the rest, in bytes.
 const RESERVE: u64 = 1 << 30;

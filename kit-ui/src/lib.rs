@@ -15,6 +15,8 @@ pub mod letter_pad;
 pub mod pictures;
 pub mod safe_area;
 pub mod touch;
+#[cfg(target_os = "android")]
+pub mod transfers;
 pub mod updates;
 
 /// Registers the `Hearth.Design` and `Hearth.Kit` modules with Qt; called once,

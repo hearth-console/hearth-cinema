@@ -3,11 +3,13 @@
 use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
+#[cfg(target_os = "android")]
+use hearth_kit_ui::transfers;
 use tracing::warn;
 
 use super::{BrowserRust, Describe, Described};
 use crate::bridge::browser::ffi::{Browser, Download as ViewDownload};
-use crate::downloads::{Downloads, Local, Progress};
+use crate::downloads::{self, Local, Progress};
 use crate::library::Started;
 
 impl BrowserRust {
@@ -59,6 +61,7 @@ impl BrowserRust {
         let state = match downloads.progress(video) {
             None => return described,
             Some(Progress::Waiting) => ViewDownload::Waiting,
+            Some(Progress::WaitingForWifi) => ViewDownload::WaitingForWifi,
             Some(Progress::Copying(part)) => {
                 described.put("progress", &part);
                 ViewDownload::Copying
@@ -80,12 +83,16 @@ impl Browser {
     pub fn follow_downloads(mut self: Pin<&mut Self>) {
         let browser = self.qt_thread();
         let state = self.as_mut().rust_mut();
-        let opened = Downloads::new(state.kept_in.downloads(), move || {
-            // Nothing to show once the window has closed.
-            let _ = browser.queue(Browser::take_downloads);
-        });
+        #[cfg(target_os = "android")]
+        let opened = downloads::of_process(&state.kept_in);
+        #[cfg(not(target_os = "android"))]
+        let opened = downloads::open(&state.kept_in);
         match opened {
             Ok(downloads) => {
+                downloads.watch(move || {
+                    // Nothing to show once the window has closed.
+                    let _ = browser.queue(Browser::take_downloads);
+                });
                 downloads.be(state.account.clone());
                 self.rust_mut().downloads = Some(downloads);
             }
@@ -95,7 +102,7 @@ impl Browser {
 
     fn take_downloads(mut self: Pin<&mut Self>) {
         let mut state = self.as_mut().rust_mut();
-        let done = state.downloads.as_ref().map(Downloads::done);
+        let done = state.downloads.as_ref().map(|it| it.done());
         let done = done.unwrap_or_default();
         let is_new = state.downloaded != done;
         state.downloaded = done;
@@ -106,7 +113,27 @@ impl Browser {
             state.failed = false;
             self.as_mut().show();
         }
+        #[cfg(target_os = "android")]
+        self.as_mut().keep_downloading();
         self.changed();
+    }
+
+    /// Tells Android that there is something to copy. It is told again each time,
+    /// as it may have refused, or stopped what it had started.
+    #[cfg(target_os = "android")]
+    fn keep_downloading(self: Pin<&mut Self>) {
+        let state = self.rust();
+        let underway = state.downloads.as_ref().and_then(|it| it.underway());
+        if underway.is_some() {
+            transfers::keep(state.kept_in.allows_mobile_data());
+        }
+    }
+
+    pub(super) fn allow_mobile_data(self: Pin<&mut Self>, is_allowed: bool) {
+        self.rust().kept_in.keep_mobile_data(is_allowed);
+        if let Some(downloads) = &self.rust().downloads {
+            downloads.allow_metered(is_allowed);
+        }
     }
 
     /// Copies these videos. When all the copies were asked for, cancels those
@@ -176,6 +203,8 @@ impl Browser {
             let is_done = progress.iter().all(|it| *it == Progress::Done);
             let state = if is_done {
                 ViewDownload::Downloaded
+            } else if progress.contains(&Progress::WaitingForWifi) {
+                ViewDownload::WaitingForWifi
             } else {
                 ViewDownload::Waiting
             };

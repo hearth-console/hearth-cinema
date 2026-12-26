@@ -23,6 +23,9 @@ QtObject {
         case Browse.Drives:
             //: Whether the application may read them.
             return qsTr("USB drives");
+        case Browse.MobileData:
+            //: Whether the downloads may use it.
+            return qsTr("Downloads on mobile data");
         case Browse.Updates:
             //: The newer versions of the application.
             return qsTr("Updates");
@@ -59,6 +62,11 @@ QtObject {
             return described.allowed ? qsTr("Allowed") :
             //: Whether the application may read the USB drives.
             qsTr("Not allowed");
+        if (described.mobileData !== undefined)
+            //: Whether the downloads may use mobile data.
+            return described.mobileData ? qsTr("Allowed", "downloads") :
+            //: Whether the downloads may use mobile data.
+            qsTr("Not allowed", "downloads");
         if (described.updates)
             return UpdateWords.state();
         switch (described.size) {

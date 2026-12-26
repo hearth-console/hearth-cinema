@@ -13,7 +13,6 @@ use tracing::{error, warn};
 use super::{BrowserRust, Source, Video};
 use crate::artwork::Gallery;
 use crate::bridge::browser::ffi::Browser;
-use crate::downloads::Downloads;
 use crate::drive::Drive;
 use crate::library::{EpisodeVideo, Library, Started};
 use crate::mounts::{self, News};
@@ -122,7 +121,7 @@ impl BrowserRust {
         if let Some(drive) = self.drive.as_ref().filter(|_| self.is_away()) {
             copied = twins::pictures(&self.on_server, &self.twins, &drive.gallery());
         }
-        copied.extend(self.downloads.iter().flat_map(Downloads::gallery));
+        copied.extend(self.downloads.iter().flat_map(|it| it.gallery()));
         self.pictures_from
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

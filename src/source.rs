@@ -39,6 +39,9 @@ pub struct Source {
     pub subtitles_size: Size,
     /// Finds the course of the film while it plays.
     pub find_course: Option<FindCourse>,
+    /// Told whether the film, as it is read from a server, needs all that the
+    /// server can give.
+    pub lacks_buffer: Option<LacksBuffer>,
     pub memory: Box<dyn Memory + Send>,
 }
 
@@ -53,6 +56,7 @@ pub struct Reading {
 
 /// Gives `None` when there is nothing to play.
 pub type FindReading = Box<dyn FnOnce() -> Option<Reading> + Send>;
+pub type LacksBuffer = Box<dyn Fn(bool) + Send>;
 pub type FindCourse = Box<dyn FnOnce() -> Following + Send>;
 /// Opens the video at a place of the [`Dial`], once this one is left.
 pub type Tune = Box<dyn FnOnce(usize) + Send>;
@@ -369,6 +373,7 @@ impl Source {
             },
             subtitles_size: Size::default(),
             find_course: None,
+            lacks_buffer: None,
             memory: Box::new(Kept {
                 film: name,
                 notebook,
@@ -462,6 +467,7 @@ impl Source {
             wishes: chosen(&video.wishes, video.choices.as_ref()),
             subtitles_size: video.subtitles_size,
             find_course: Some(video.find_course),
+            lacks_buffer: None,
             memory,
         }
     }

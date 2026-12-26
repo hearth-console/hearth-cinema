@@ -8,9 +8,7 @@ use anyhow::{Context, anyhow};
 use clap::Parser;
 use cxx_qt_lib::QGuiApplication;
 use hearth_controller::buttons::Button;
-use hearth_kit::files;
 use hearth_kit::hearth;
-use hearth_kit::jellyfin::Account;
 use hearth_kit::mounts::Access;
 use hearth_kit::notes::Notes;
 use hearth_kit::releases::Line;
@@ -69,13 +67,7 @@ struct Cli {
 /// Runs with these arguments, the first being the name of the program. Tells
 /// whether nothing failed.
 pub fn main(arguments: impl IntoIterator<Item = OsString>) -> bool {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(log())
-        .with_ansi(false)
-        .init();
+    start_log();
     match run(Cli::parse_from(arguments)) {
         Ok(0) => true,
         Ok(code) => {
@@ -87,6 +79,25 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> bool {
             false
         }
     }
+}
+
+/// Writes what happens from now on, once for the whole process.
+fn start_log() {
+    let started = tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .with_writer(log())
+        .with_ansi(false)
+        .try_init();
+    // Android may have started it for the downloads already.
+    drop(started);
+}
+
+/// The same, where Android starts the application without its window.
+#[cfg(target_os = "android")]
+pub fn log_to_android() {
+    start_log();
 }
 
 /// Where to write what happens.
@@ -126,14 +137,6 @@ where
     Notes::open(kept_in?.state.join(file))
         .inspect_err(|error| warn!(%error, file, "nothing is remembered in this file"))
         .ok()
-}
-
-/// Who watches on which server. One that is lost is linked again.
-fn account(kept_in: &Directories) -> Option<Account> {
-    files::read(&kept_in.account()).unwrap_or_else(|error| {
-        warn!(%error, "the account is lost");
-        None
-    })
 }
 
 /// Hears the controllers for the window. `confirm` is the button that confirms,
@@ -261,8 +264,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                 confirm_button,
                 access_to_drives(),
                 updates::are_offered(),
+                cfg!(target_os = "android").then(|| kept_in.allows_mobile_data()),
             );
-            let account = account(&kept_in);
+            let account = kept_in.read_account();
             let window = Window::browse(player, account, kept_in, settings, remembered, letters)?;
             (window, keyboard::BUTTONS)
         }

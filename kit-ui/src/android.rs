@@ -58,6 +58,10 @@ pub(crate) mod ffi {
         #[rust_name = "allow_installing"]
         fn allowInstalling();
         fn install(file: &str);
+
+        include!("hearth-kit-ui/transfers_android.h");
+        #[rust_name = "keep_transferring"]
+        fn keepTransferring(allows_metered: bool);
     }
 }
 
@@ -251,6 +255,17 @@ extern "system" fn Java_io_github_hearth_1console_kit_HearthActivity_take(
         .as_mut()
         .is_some_and(|listener| listener.take(code, change, device, labels))
         .into()
+}
+
+/// `Connection.changed`.
+// SAFETY: the name that the Java virtual machine gives to that method alone.
+#[unsafe(no_mangle)]
+extern "system" fn Java_io_github_hearth_1console_kit_Connection_changed(
+    _: *mut c_void,
+    _: *mut c_void,
+    is_metered: u8,
+) {
+    hearth_kit::network::tell(is_metered != 0);
 }
 
 /// `Drives.changed`.

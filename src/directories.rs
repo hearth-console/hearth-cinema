@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 
 use hearth_kit::files;
+use hearth_kit::jellyfin::Account;
+use tracing::warn;
 
 const APPLICATION: &str = "hearth-cinema";
 
@@ -27,6 +29,34 @@ impl Directories {
     /// The file of the [`Account`](hearth_kit::jellyfin::Account).
     pub fn account(&self) -> PathBuf {
         self.state.join("account.json")
+    }
+
+    /// Who watches on which server. One that is lost is linked again.
+    pub fn read_account(&self) -> Option<Account> {
+        files::read(&self.account()).unwrap_or_else(|error| {
+            warn!(%error, "the account is lost");
+            None
+        })
+    }
+
+    /// Whether the downloads may use mobile data.
+    pub fn allows_mobile_data(&self) -> bool {
+        let kept = files::read(&self.mobile_data());
+        let kept = kept.unwrap_or_else(|error| {
+            warn!(%error, "the downloads keep off mobile data");
+            None
+        });
+        kept.unwrap_or_default()
+    }
+
+    pub fn keep_mobile_data(&self, is_allowed: bool) {
+        if let Err(error) = files::keep(&self.mobile_data(), &is_allowed) {
+            warn!(%error, "the choice about mobile data is not kept");
+        }
+    }
+
+    fn mobile_data(&self) -> PathBuf {
+        self.state.join("mobile-data.json")
     }
 
     /// What was copied from the server.

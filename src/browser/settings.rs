@@ -54,6 +54,7 @@ impl BrowserRust {
             }
             Value::Drives(may_read) => described.put("allowed", may_read),
             Value::Updates => described.put("updates", &true),
+            Value::MobileData(is_allowed) => described.put("mobileData", is_allowed),
         }
         described
     }
@@ -192,6 +193,7 @@ fn view_setting(setting: Setting) -> ViewSetting {
         Setting::ConfirmButton => ViewSetting::ConfirmButton,
         Setting::Drives => ViewSetting::Drives,
         Setting::Updates => ViewSetting::Updates,
+        Setting::MobileData => ViewSetting::MobileData,
     }
 }
 

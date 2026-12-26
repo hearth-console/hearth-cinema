@@ -34,6 +34,14 @@ const POSITION: &str = "time-pos";
 const LENGTH: &str = "duration";
 /// The channels of the sound, as it is decoded.
 const LAYOUT: &str = "audio-params/channels";
+/// How much is read ahead of the viewer, in seconds.
+const AHEAD: &str = "demuxer-cache-duration";
+/// Whether no more is read ahead for now.
+const IDLE: &str = "demuxer-cache-idle";
+/// Below this much ahead, in seconds, the film lacks what the server gives.
+const SHORT_AHEAD: f64 = 10.0;
+/// It has enough from this much.
+const ENOUGH_AHEAD: f64 = 30.0;
 /// The option for the subtitles in files of their own.
 const FILES: &str = "sub-files";
 /// The formats of the subtitles that are pictures, by their names in FFmpeg.
@@ -65,6 +73,8 @@ pub enum Report {
     Lasts(f64),
     /// What libmpv keeps of a channel, in seconds.
     Keeps(Range<f64>),
+    /// Whether the film needs all that the server can give.
+    LacksBuffer(bool),
     /// The picture at this position, in seconds, is shown.
     Reached(f64),
     /// The film shows its first picture, or the one where it was last sent.
@@ -144,6 +154,8 @@ impl Film {
         for property in [POSITION, LENGTH] {
             mpv.observe_property(property, Format::Double, 0)?;
         }
+        mpv.observe_property(AHEAD, Format::Double, 0)?;
+        mpv.observe_property(IDLE, Format::Flag, 0)?;
         mpv.observe_property(LAYOUT, Format::String, 0)?;
         Ok(Self {
             mpv: Arc::new(mpv),
@@ -302,10 +314,32 @@ fn clear_voices(layout: &str) -> String {
 
 fn follow(mpv: &Mpv, has_clear_voices: &AtomicBool, report: impl Fn(Report)) {
     let mut kept_told: Option<Instant> = None;
+    let mut buffer = Buffer::default();
     loop {
         match mpv.wait_event(-1.0) {
             Some(Ok(Event::Shutdown)) => break,
-            Some(Ok(Event::FileLoaded)) => report(Report::Opened(describe(mpv))),
+            Some(Ok(Event::FileLoaded)) => {
+                buffer = Buffer::default();
+                report(Report::Opened(describe(mpv)));
+            }
+            Some(Ok(Event::PropertyChange {
+                name: AHEAD,
+                change: PropertyData::Double(ahead),
+                ..
+            })) => {
+                if let Some(lacks) = buffer.reads_ahead(ahead) {
+                    report(Report::LacksBuffer(lacks));
+                }
+            }
+            Some(Ok(Event::PropertyChange {
+                name: IDLE,
+                change: PropertyData::Flag(is_idle),
+                ..
+            })) => {
+                if let Some(lacks) = buffer.rests(is_idle) {
+                    report(Report::LacksBuffer(lacks));
+                }
+            }
             Some(Ok(Event::PropertyChange {
                 name: POSITION,
                 change: PropertyData::Double(position),
@@ -347,6 +381,43 @@ fn follow(mpv: &Mpv, has_clear_voices: &AtomicBool, report: impl Fn(Report)) {
             }
             _ => {}
         }
+    }
+}
+
+/// Whether the film lacks what is ahead of the viewer, as libmpv tells of it.
+#[derive(Default)]
+struct Buffer {
+    ahead: f64,
+    is_idle: bool,
+    /// `None` until it is told.
+    told: Option<bool>,
+}
+
+impl Buffer {
+    fn reads_ahead(&mut self, ahead: f64) -> Option<bool> {
+        self.ahead = ahead;
+        self.changed()
+    }
+
+    fn rests(&mut self, is_idle: bool) -> Option<bool> {
+        self.is_idle = is_idle;
+        self.changed()
+    }
+
+    /// `Some` when it is no longer what was told. Between the two marks, it
+    /// stays as it was.
+    fn changed(&mut self) -> Option<bool> {
+        let lacks = if self.is_idle || self.ahead >= ENOUGH_AHEAD {
+            false
+        } else if self.ahead < SHORT_AHEAD {
+            true
+        } else {
+            return None;
+        };
+        (self.told != Some(lacks)).then(|| {
+            self.told = Some(lacks);
+            lacks
+        })
     }
 }
 
@@ -471,6 +542,18 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+
+    #[test]
+    fn a_film_lacks_what_is_ahead_until_it_has_enough_or_reads_no_more() {
+        let mut buffer = Buffer::default();
+        assert_eq!(buffer.reads_ahead(2.0), Some(true));
+        assert_eq!(buffer.reads_ahead(20.0), None);
+        assert_eq!(buffer.reads_ahead(31.0), Some(false));
+        assert_eq!(buffer.reads_ahead(20.0), None);
+        assert_eq!(buffer.reads_ahead(9.0), Some(true));
+        // All that is kept is full, or the end of the film is read.
+        assert_eq!(buffer.rests(true), Some(false));
+    }
 
     /// How loud a sound is, in decibels, once it went through the filter.
     fn loudness(channels: &str, filter: &str) -> Result<f64, Box<dyn std::error::Error>> {

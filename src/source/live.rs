@@ -194,6 +194,7 @@ impl Source {
             wishes,
             subtitles_size: channel.subtitles_size,
             find_course: None,
+            lacks_buffer: None,
             memory: Box::new(Viewer {
                 attendance,
                 choices,

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the notification of the downloads says, outside the application. -->
+<resources>
+    <string name="downloads">Downloads</string>
+    <string name="downloading">Downloading</string>
+    <string name="waiting">Waiting</string>
+    <string name="waiting_for_wifi">Waiting for Wi-Fi</string>
+    <string name="downloads_left">%1$d left</string>
+    <string name="cancel">Cancel</string>
+    <string name="cancel_all">Cancel all</string>
+</resources>

@@ -4,22 +4,12 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
-import android.util.Base64;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import org.qtproject.qt.android.bindings.QtActivity;
-
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
-import java.util.Collections;
 
 /** The only screen of an application, which Qt draws. */
 public class HearthActivity extends QtActivity {
@@ -38,20 +28,7 @@ public class HearthActivity extends QtActivity {
 
     @Override
     public void onCreate(Bundle state) {
-        try {
-            final File authorities = new File(getNoBackupFilesDir(), "authorities.pem");
-            writeAuthorities(authorities);
-            // Where the libraries look for them.
-            Os.setenv("SSL_CERT_FILE", authorities.getPath(), true);
-        } catch (IOException | GeneralSecurityException | ErrnoException error) {
-            Log.e(TAG, "no server can be trusted", error);
-        }
-        try {
-            // Where the programs that the application starts are.
-            Os.setenv("HEARTH_LIBRARIES", getApplicationInfo().nativeLibraryDir, true);
-        } catch (ErrnoException error) {
-            Log.e(TAG, "the application cannot start its programs", error);
-        }
+        Environment.prepare(this);
         try {
             // Qt counts its animations in pictures of the screen, which go twice as
             // fast on one that changes its rate from 60 to 120 Hz.
@@ -189,21 +166,6 @@ public class HearthActivity extends QtActivity {
                 return true;
             default:
                 return false;
-        }
-    }
-
-    /** The certificate authorities of the system, and those that its owner added. */
-    private static void writeAuthorities(File file) throws IOException, GeneralSecurityException {
-        final KeyStore store = KeyStore.getInstance("AndroidCAStore");
-        store.load(null);
-        try (OutputStream out = new FileOutputStream(file)) {
-            for (String name : Collections.list(store.aliases())) {
-                final byte[] certificate = store.getCertificate(name).getEncoded();
-                final String text = "-----BEGIN CERTIFICATE-----\n"
-                        + Base64.encodeToString(certificate, Base64.DEFAULT)
-                        + "-----END CERTIFICATE-----\n";
-                out.write(text.getBytes(StandardCharsets.US_ASCII));
-            }
         }
     }
 

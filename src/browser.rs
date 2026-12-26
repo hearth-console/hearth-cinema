@@ -97,7 +97,7 @@ pub struct BrowserRust {
     on_server: Library,
     people: PeopleRead,
     /// `None` until they are opened, or when they cannot be.
-    downloads: Option<Downloads>,
+    downloads: Option<Arc<Downloads>>,
     /// The videos that are whole, as they are shown.
     downloaded: Vec<String>,
     /// Changes with all that is told of the downloads.
@@ -440,7 +440,7 @@ impl BrowserRust {
         library::join_episodes(&mut all, self.browse.library().episodes(&started.title));
         library::join_episodes(&mut all, &on_drives);
         let downloads = self.downloads.as_ref();
-        let mut here = downloads.map(Downloads::done).unwrap_or_default();
+        let mut here = downloads.map(|it| it.done()).unwrap_or_default();
         here.extend(on_drives.iter().map(|it| it.video.clone()));
         here.extend(self.twins.values().cloned());
         let (returns, starts) = (
@@ -773,6 +773,7 @@ impl Browser {
             Some(Wish::LetRead(is_agreed)) => self.let_read(is_agreed),
             Some(Wish::AskForDrives) => self.ask_for_drives(),
             Some(Wish::ShowUpdates) => updates::show(),
+            Some(Wish::AllowMobileData(is_allowed)) => self.allow_mobile_data(is_allowed),
             Some(Wish::Relink) => {
                 let known = self.rust().known.clone();
                 self.link_with(move |linker, browser| linker.change(browser, known.as_ref()));
@@ -869,10 +870,16 @@ impl Browser {
         self.show_player(source);
     }
 
-    fn show_player(mut self: Pin<&mut Self>, source: Source) {
+    fn show_player(mut self: Pin<&mut Self>, mut source: Source) {
         let mut state = self.as_mut().rust_mut();
         if let Some(downloads) = &state.downloads {
-            downloads.hold(source.file.is_none());
+            // A film of the server has the connection until it is well ahead.
+            let is_streamed = source.file.is_none();
+            downloads.hold(is_streamed);
+            if is_streamed {
+                let downloads = Arc::clone(downloads);
+                source.lacks_buffer = Some(Box::new(move |lacks| downloads.hold(lacks)));
+            }
         }
         // The player lasts as long as the window.
         let _ = state.player.queue(move |player| player.play(source));

@@ -16,11 +16,13 @@ use std::time::Instant;
 
 use hearth_kit::copying::Original;
 use hearth_kit::jellyfin::Account;
+use hearth_kit::network;
 use hearth_kit::worker::Worker;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::{Art, Gallery};
+use crate::directories::Directories;
 use crate::library::{self, EpisodeVideo, Library, Title, sort_key};
 use crate::pictures;
 use crate::playback::Course;
@@ -76,6 +78,8 @@ impl About {
 pub enum Progress {
     /// For its turn, or for the server.
     Waiting,
+    /// For a network that the viewer lets it use.
+    WaitingForWifi,
     /// The part that is here, from 0 to 1.
     Copying(f64),
     Done,
@@ -122,6 +126,16 @@ enum Chore {
     Remove(String, String),
 }
 
+/// The next video to be whole, for who shows it outside the application.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Underway {
+    /// The name of the film or of the series.
+    pub name: String,
+    pub progress: Progress,
+    /// Those that are not whole, this one included.
+    pub left: usize,
+}
+
 #[derive(Default)]
 struct State {
     /// Whose downloads these are.
@@ -130,10 +144,17 @@ struct State {
     downloads: Vec<Download>,
     /// In their order.
     chores: VecDeque<Chore>,
+    /// What was asked before is not known yet.
+    is_reading: bool,
+    /// What it turns out to be is to be given up.
+    is_cancelled: bool,
     /// The video that is being copied.
     current: Option<String>,
     /// The server is left to the video that plays.
     is_held: bool,
+    /// The network is billed by what goes through it.
+    is_metered: bool,
+    allows_metered: bool,
     /// The last attempt failed: the next one is not before.
     rest_until: Option<Instant>,
     is_closed: bool,
@@ -143,10 +164,14 @@ struct Shared {
     state: Mutex<State>,
     /// There may be something to do.
     changed: Condvar,
-    report: Box<dyn Fn() + Send + Sync>,
+    report: Mutex<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl Shared {
+    fn report(&self) {
+        (self.report.lock().unwrap_or_else(PoisonError::into_inner))();
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -166,13 +191,42 @@ pub struct Downloads {
     _copier: Worker,
 }
 
+/// Those of the application, which may use mobile data as its owner chose, and
+/// follow what the system says of the network.
+pub fn open(kept_in: &Directories) -> io::Result<Arc<Downloads>> {
+    let downloads = Arc::new(Downloads::new(kept_in.downloads(), || {})?);
+    downloads.allow_metered(kept_in.allows_mobile_data());
+    let followed = Arc::downgrade(&downloads);
+    network::follow(move |is_metered| {
+        if let Some(downloads) = followed.upgrade() {
+            downloads.meet_network(is_metered);
+        }
+    });
+    Ok(downloads)
+}
+
+/// The same for the whole process, which on Android also copies without a
+/// window.
+#[cfg(target_os = "android")]
+pub fn of_process(kept_in: &Directories) -> io::Result<Arc<Downloads>> {
+    static OPENED: Mutex<Option<Arc<Downloads>>> = Mutex::new(None);
+    let mut opened = OPENED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(downloads) = &*opened {
+        return Ok(Arc::clone(downloads));
+    }
+    let downloads = open(kept_in)?;
+    downloads.be(kept_in.read_account());
+    *opened = Some(Arc::clone(&downloads));
+    Ok(downloads)
+}
+
 impl Downloads {
     /// Calls `report`, from another thread, when what is told here has changed.
     pub fn new(directory: PathBuf, report: impl Fn() + Send + Sync + 'static) -> io::Result<Self> {
         let shared = Arc::new(Shared {
             state: Mutex::default(),
             changed: Condvar::new(),
-            report: Box::new(report),
+            report: Mutex::new(Box::new(report)),
         });
         let copier = Copier {
             directory: directory.clone(),
@@ -187,13 +241,29 @@ impl Downloads {
         })
     }
 
+    /// Calls `report` instead from now on.
+    pub fn watch(&self, report: impl Fn() + Send + Sync + 'static) {
+        *self
+            .shared
+            .report
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Box::new(report);
+        self.shared.report();
+    }
+
     /// Tells of the downloads of this viewer, once they are read, and goes on
     /// with those that are not whole.
     pub fn be(&self, account: Option<Account>) {
         self.shared.change(|state| {
+            // Those of the same viewer are known, and one may be under way.
+            if state.account.is_some() && state.account == account {
+                return;
+            }
             state.downloads.clear();
             state.rest_until = None;
             let viewer = account.as_ref().map(|it| it.session.viewer.clone());
+            state.is_reading = viewer.is_some();
+            state.is_cancelled = false;
             state.chores.extend(viewer.map(Chore::Read));
             state.account = account;
         });
@@ -246,6 +316,56 @@ impl Downloads {
         self.shared.change(|state| state.is_held = is_held);
     }
 
+    /// What is billed by the byte is left alone, unless the viewer allows it.
+    pub fn meet_network(&self, is_metered: bool) {
+        self.shared.change(|state| {
+            state.is_metered = is_metered;
+            state.rest_until = None;
+        });
+        self.shared.report();
+    }
+
+    pub fn allow_metered(&self, is_allowed: bool) {
+        self.shared
+            .change(|state| state.allows_metered = is_allowed);
+        self.shared.report();
+    }
+
+    /// `None` when there is nothing left to copy. Without a name while what was
+    /// asked before is read.
+    pub fn underway(&self) -> Option<Underway> {
+        let state = self.shared.state();
+        let pending = |it: &&Download| it.stage == Stage::Pending;
+        let Some(first) = state.downloads.iter().find(pending) else {
+            return state.is_reading.then(|| Underway {
+                name: String::new(),
+                progress: Progress::Waiting,
+                left: 0,
+            });
+        };
+        Some(Underway {
+            name: first.about.title.name.clone(),
+            progress: state.progress(first),
+            left: state.downloads.iter().filter(pending).count(),
+        })
+    }
+
+    /// Gives up all those that wait to be whole.
+    pub fn cancel(&self) {
+        let pending: Vec<_> = {
+            let mut state = self.shared.state();
+            state.is_cancelled = state.is_reading;
+            let pending = state
+                .downloads
+                .iter()
+                .filter(|it| it.stage == Stage::Pending);
+            pending.map(|it| it.about.video.clone()).collect()
+        };
+        for video in pending {
+            self.remove(&video);
+        }
+    }
+
     /// The server is back.
     pub fn resume(&self) {
         self.shared.change(|state| state.rest_until = None);
@@ -253,18 +373,7 @@ impl Downloads {
 
     pub fn progress(&self, video: &str) -> Option<Progress> {
         let state = self.shared.state();
-        let download = state.find(video)?;
-        Some(match download.stage {
-            Stage::Done => Progress::Done,
-            Stage::NoRoom => Progress::NoRoom,
-            Stage::Gone => Progress::Gone,
-            Stage::Pending => match download.about.original.size {
-                Some(size) if state.current.as_deref() == Some(video) => {
-                    Progress::Copying(download.received as f64 / size.max(1) as f64)
-                }
-                _ => Progress::Waiting,
-            },
-        })
+        Some(state.progress(state.find(video)?))
     }
 
     /// In bytes, once it is known.
@@ -433,6 +542,30 @@ impl State {
         let is_it =
             |it: &Chore| matches!(it, Chore::Remove(of, what) if of == viewer && what == video);
         self.chores.iter().any(is_it)
+    }
+
+    fn progress(&self, download: &Download) -> Progress {
+        match download.stage {
+            Stage::Done => Progress::Done,
+            Stage::NoRoom => Progress::NoRoom,
+            Stage::Gone => Progress::Gone,
+            Stage::Pending if self.is_waiting_for_wifi() => Progress::WaitingForWifi,
+            Stage::Pending => match download.about.original.size {
+                Some(size) if self.current.as_deref() == Some(&*download.about.video) => {
+                    Progress::Copying(download.received as f64 / size.max(1) as f64)
+                }
+                _ => Progress::Waiting,
+            },
+        }
+    }
+
+    fn is_waiting_for_wifi(&self) -> bool {
+        self.is_metered && !self.allows_metered
+    }
+
+    /// Whether the server is not to be asked for anything to copy.
+    fn is_stopped(&self) -> bool {
+        self.is_held || self.is_waiting_for_wifi()
     }
 
     fn find(&self, video: &str) -> Option<&Download> {

@@ -25,6 +25,8 @@ pub enum Setting {
     Drives,
     /// Those of the application.
     Updates,
+    /// Whether the downloads may use what is billed by the byte.
+    MobileData,
 }
 
 /// What the viewer has done on the page.
@@ -42,6 +44,8 @@ pub enum Done {
     AsksForDrives,
     /// The page of the updates is to open.
     SeesUpdates,
+    /// The downloads may use mobile data, or not.
+    AllowsMobileData(bool),
     /// They want another account.
     LeftAccount,
 }
@@ -64,6 +68,8 @@ pub enum Value {
     /// Whether the application may read them.
     Drives(bool),
     Updates,
+    /// Whether the downloads may use mobile data.
+    MobileData(bool),
 }
 
 /// The values of a setting, as a list.
@@ -97,6 +103,8 @@ pub struct Settings {
     access: Option<Access>,
     /// The application updates itself.
     has_updates: bool,
+    /// Whether the downloads may use mobile data; `None` where there is none.
+    mobile_data: Option<bool>,
     row: usize,
     values: Option<Values>,
 }
@@ -108,6 +116,7 @@ impl Settings {
         confirm_button: Option<ConfirmButton>,
         access: Option<Access>,
         has_updates: bool,
+        mobile_data: Option<bool>,
     ) -> Self {
         Self {
             console,
@@ -115,6 +124,7 @@ impl Settings {
             confirm_button,
             access,
             has_updates,
+            mobile_data,
             ..Self::default()
         }
     }
@@ -127,6 +137,7 @@ impl Settings {
             self.confirm_button,
             self.access,
             self.has_updates,
+            self.mobile_data,
         )
     }
 
@@ -143,6 +154,7 @@ impl Settings {
                 Setting::Drives,
                 self.access.is_some_and(|access| access.ask.is_some()),
             ),
+            (Setting::MobileData, self.mobile_data.is_some()),
             (Setting::Updates, self.has_updates),
         ]
         .into_iter()
@@ -199,6 +211,7 @@ impl Settings {
             Setting::ConfirmButton => Value::ConfirmButton(self.confirm_button.unwrap_or_default()),
             Setting::Drives => Value::Drives(self.access.is_some_and(|access| access.is_given)),
             Setting::Updates => Value::Updates,
+            Setting::MobileData => Value::MobileData(self.mobile_data.unwrap_or_default()),
         }
     }
 
@@ -216,7 +229,9 @@ impl Settings {
                 return Some(Done::SeesUpdates);
             }
             // What they like is not known yet.
-            if setting == Setting::ConfirmButton || !library.viewer.id.is_empty() {
+            let is_of_the_application =
+                matches!(setting, Setting::ConfirmButton | Setting::MobileData);
+            if is_of_the_application || !library.viewer.id.is_empty() {
                 self.values = Some(self.list(setting, library));
             }
             return None;
@@ -229,6 +244,10 @@ impl Settings {
             Value::ConfirmButton(button) => {
                 self.confirm_button = Some(button);
                 return Some(Done::Confirms(button));
+            }
+            Value::MobileData(is_allowed) => {
+                self.mobile_data = Some(is_allowed);
+                return Some(Done::AllowsMobileData(is_allowed));
             }
             Value::SomeoneElse => return Some(Done::Invites),
             Value::Nobody => return Some(Done::Alone),
@@ -291,7 +310,8 @@ impl Settings {
                 | Setting::Companion
                 | Setting::ConfirmButton
                 | Setting::Drives
-                | Setting::Updates,
+                | Setting::Updates
+                | Setting::MobileData,
                 _,
             ) => {}
         }
@@ -319,6 +339,7 @@ impl Settings {
                 let buttons = ConfirmButton::ALL.map(Value::ConfirmButton);
                 (buttons.to_vec(), buttons.len())
             }
+            Setting::MobileData => (vec![Value::MobileData(false), Value::MobileData(true)], 2),
             // The system has them, or a page of their own.
             Setting::Drives | Setting::Updates => (Vec::new(), 0),
         };
@@ -429,6 +450,7 @@ mod tests {
             None,
             None,
             false,
+            None,
         )
     }
 

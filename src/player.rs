@@ -818,6 +818,12 @@ impl Player {
                 self.changed();
             }
             Report::Keeps(_) => {}
+            Report::LacksBuffer(lacks) => {
+                let source = self.rust().source.as_ref();
+                if let Some(tell) = source.and_then(|it| it.lacks_buffer.as_ref()) {
+                    tell(lacks);
+                }
+            }
             Report::Reached(position) => {
                 let before = (self.mark(), self.shown(), self.in_intro());
                 let mut state = self.as_mut().rust_mut();

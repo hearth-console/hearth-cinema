@@ -27,6 +27,9 @@ QtObject {
         case Browse.NoRoom:
             //: Said of a download.
             return qsTr("Not enough space");
+        case Browse.WaitingForWifi:
+            //: Said of a download that does not use mobile data.
+            return qsTr("Waiting for Wi-Fi");
         case Browse.Gone:
             //: Said of a download that the server has no more.
             return qsTr("No longer available");
