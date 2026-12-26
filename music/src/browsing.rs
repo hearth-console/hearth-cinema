@@ -294,12 +294,16 @@ impl Browsing {
         self.leaves.last().copied()
     }
 
-    /// Where the focus is in the grid that is seen, or gets back.
+    /// How many pages stand over that of the menu.
+    pub fn depth(&self) -> usize {
+        self.leaves.len()
+    }
+
+    /// Where the focus is in the grid of the page of the menu, or gets back.
     pub fn grid_focus(&self) -> usize {
-        match (self.leaf(), self.section) {
-            (Some(Leaf::Artist { focus, .. }), _) => focus,
-            (_, Section::Artists) => self.artist,
-            (_, Section::Playlists) => self.playlist,
+        match self.section {
+            Section::Artists => self.artist,
+            Section::Playlists => self.playlist,
             _ => self.album,
         }
     }
@@ -1368,10 +1372,14 @@ mod tests {
         browsing.renew(records(&ALL[..3]));
         press(&mut browsing, &[Button::Up, Button::Right, Button::Right]);
         press(&mut browsing, &[Button::Confirm, Button::Confirm]);
-        assert_eq!(browsing.grid_focus(), 0);
+        let focus = |browsing: &Browsing| match browsing.leaf() {
+            Some(Leaf::Artist { focus, .. }) => Some(focus),
+            _ => None,
+        };
+        assert_eq!(focus(&browsing), Some(0));
         // The latest comes first.
         browsing.renew(records(&[ALL[0], ALL[1], ALL[2], ("Ada", "Tide")]));
-        assert_eq!(browsing.grid_focus(), 1);
+        assert_eq!(focus(&browsing), Some(1));
     }
 
     #[test]

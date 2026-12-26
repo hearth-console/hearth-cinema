@@ -1,5 +1,6 @@
 import QtQuick
 import Hearth.Design
+import Hearth.Kit
 
 // What a Passage shows. Once another takes its place it is a still picture:
 // what it was bound to is already about the other.

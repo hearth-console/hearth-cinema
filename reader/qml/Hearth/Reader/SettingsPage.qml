@@ -14,12 +14,15 @@ Item {
 
     readonly property var view: reader.settings
 
-    Header {
+    UiText {
         id: header
 
-        reader: root.reader
+        x: root.metrics.marginX
+        // Under the menu.
+        y: 150 * root.metrics.unit
         metrics: root.metrics
-        title: qsTr("Settings")
+        textStyle: UiText.Title
+        text: qsTr("Settings")
     }
 
     QuitButton {
@@ -32,24 +35,18 @@ Item {
 
     Column {
         x: root.metrics.lineX
-        y: root.metrics.contentTop
+        y: header.y + header.height + root.metrics.space5
         width: root.metrics.upright ? root.width - 2 * x : Math.min(1290 * root.metrics.unit, root.width - 2 * x)
         spacing: root.metrics.space3
 
         Setting {
             place: 0
-            label: qsTr("Comic server")
-            details: {
-                if (root.view.server === undefined)
-                    return qsTr("Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere.");
-                if (root.view.name === undefined)
-                    //: %1 is the address of a server.
-                    return qsTr("Linked to %1.").arg(root.view.address);
-                //: %1 is an account, and %2 the address of a server.
-                return qsTr("Signed in as %1, at %2.").arg(root.view.name).arg(root.view.address);
-            }
+            //: Those that have the comics and the novels of the reader.
+            label: qsTr("Servers")
+            details: qsTr("Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere. Several can be linked.")
+            value: root.view.servers.length > 0 ? root.view.servers.join(", ") :
             //: No server is linked yet.
-            value: root.view.server ?? qsTr("Link")
+            qsTr("Link")
         }
 
         Setting {
@@ -122,20 +119,5 @@ Item {
             color: Tokens.textSecondary
             text: setting.details
         }
-    }
-
-    Hints {
-        reader: root.reader
-        metrics: root.metrics
-        hints: [
-            {
-                button: HintBar.Back,
-                label: qsTr("Back")
-            },
-            {
-                button: HintBar.Accept,
-                label: root.view.focus !== 1 ? qsTr("Choose") : root.view.pairs === true ? qsTr("Turn off") : qsTr("Turn on")
-            }
-        ]
     }
 }

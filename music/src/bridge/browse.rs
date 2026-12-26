@@ -69,8 +69,9 @@ impl Music {
     /// home has, the `row` that has the focus, and the album that it tells about
     /// (`featured`); how many `albums`, `artists` and `playlists` there are, and the one
     /// of the grid that has the focus (`focus`); whether what has the focus has options
-    /// (`hasOptions`); what stands over the page (`leaf`), its
-    /// `artist`, `album` or `playlist`, and on the page of songs, the `spot` and the
+    /// (`hasOptions`); what stands over the page (`leaf`), how many do (`depth`), its
+    /// `artist`, with the `card` that has the focus, `album` or `playlist`, and on the
+    /// page of songs, the `spot` and the
     /// `song` that have the focus, whether the server has some of them
     /// (`downloadable`), how far they are, a `Browse.Progress` (`state`), and from 0 to 1
     /// (`progress`); among the settings, the `setting` that has it,
@@ -96,6 +97,7 @@ impl Music {
             .number("artists", records.artists().len())
             .number("playlists", records.playlists().len())
             .number("focus", browsing.grid_focus())
+            .number("depth", browsing.depth())
             .with("hasOptions", &browsing.has_options());
         match browsing.leaf() {
             None => told.with("leaf", &ffi::Leaf::Nothing.repr),
@@ -107,9 +109,10 @@ impl Music {
                     .with("offersUpdates", &stage.offers_updates())
                     .with("mayReadDrives", &(stage.may_read_drives() == Some(true)))
             }
-            Some(Leaf::Artist { artist, .. }) => told
+            Some(Leaf::Artist { artist, focus }) => told
                 .with("leaf", &ffi::Leaf::Artist.repr)
-                .number("artist", artist),
+                .number("artist", artist)
+                .number("card", focus),
             Some(Leaf::Songs { of, spot }) => {
                 let (spot, song) = match spot {
                     Spot::Action(Action::Listen) => (ffi::Spot::Listen, None),

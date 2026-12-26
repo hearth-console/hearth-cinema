@@ -39,6 +39,9 @@ RowFrame {
         anchors.right: parent.right
         anchors.rightMargin: root.metrics.rowPadding
         anchors.verticalCenter: parent.verticalCenter
+        // The label comes first.
+        width: Math.min(implicitWidth, root.width / 2)
+        elide: Text.ElideRight
         text: root.value
         color: root.focused ? Tokens.textPrimary : Tokens.textSecondary
         metrics: root.metrics

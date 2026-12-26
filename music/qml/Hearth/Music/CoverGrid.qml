@@ -13,8 +13,6 @@ Item {
     required property WindowMetrics metrics
     // What stands over the page at the bottom.
     required property real footHeight
-    // How far down a finger left it, or -1 to open it on what has the focus.
-    required property real kept
     required property int entries
     // The card that has the focus.
     required property int place
@@ -24,17 +22,14 @@ Item {
     readonly property real wanted: metrics.upright ? 300 * metrics.unit : metrics.libraryTile
     readonly property int columns: metrics.gridColumns(width, wanted, metrics.libraryGap)
     readonly property real cardWidth: metrics.gridTileWidth(width, wanted, metrics.libraryGap)
-    // How far down the page is under what the menu has at the top.
-    readonly property real scrolled: grid.contentY - grid.originY + grid.topMargin
+    readonly property Flickable scroller: grid
 
     onColumnsChanged: music.setColumns(columns)
     Component.onCompleted: {
         music.setColumns(columns);
-        // It opens where it was left, else on the card that has the focus, even in the
-        // last line.
-        if (kept >= 0)
-            grid.contentY = grid.originY - grid.topMargin + kept;
-        else if (place >= columns)
+        grid.follow();
+        // It opens on the card that has the focus, even in the last line.
+        if (place >= columns)
             grid.positionViewAtIndex(place, GridView.Center);
     }
 
@@ -42,11 +37,12 @@ Item {
         id: grid
 
         // The grid goes to the focus only when it changes: this sends it there from
-        // wherever it is.
+        // wherever it is. Under a finger it stays there: what it opens takes the focus
+        // where it was touched.
         function follow() {
             glide.halt();
             currentIndex = -1;
-            currentIndex = Qt.binding(() => root.place);
+            currentIndex = Touch.used ? root.place : Qt.binding(() => root.place);
         }
 
         anchors.fill: parent
@@ -63,7 +59,6 @@ Item {
         clip: !root.metrics.upright
         interactive: Touch.used
         model: root.entries
-        currentIndex: root.place
         // A new model sends the grid back to its start.
         onModelChanged: follow()
         highlightRangeMode: GridView.ApplyRange
@@ -87,7 +82,9 @@ Item {
 
             // A finger may have left the focus out of sight.
             function onUsedChanged() {
-                if (!Touch.used)
+                if (Touch.used)
+                    grid.currentIndex = root.place;
+                else
                     grid.follow();
             }
         }

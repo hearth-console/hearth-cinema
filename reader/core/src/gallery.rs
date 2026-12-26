@@ -1,10 +1,12 @@
 //! Reads the covers and the pages that the view shows, on threads of its own,
 //! and the pages that come next before they are asked for.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::io;
 use std::num::NonZero;
 use std::str::FromStr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use hearth_kit::memo::Memo;
@@ -18,7 +20,8 @@ use crate::room::{Place, Room};
 use crate::shelf::{self, Cover, Key, ShelfId, Size};
 use crate::shelves::Shelves;
 
-/// Most of the time goes in waiting for the server. Two are left to the pages.
+/// For each shelf: one that does not answer keeps none of the others waiting. Most of
+/// the time goes in waiting for the server. Two are left to the pages.
 const READERS: Count = Count {
     threads: 6,
     others: 4,
@@ -59,6 +62,15 @@ pub enum Subject {
     Page(Key, usize),
     /// A page of a novel, which is drawn at one size.
     Text(Key, Sight),
+}
+
+impl Subject {
+    fn shelf(&self) -> ShelfId {
+        match self {
+            Self::Cover(shelf, _) => *shelf,
+            Self::Page(book, _) | Self::Text(book, _) => book.shelf,
+        }
+    }
 }
 
 /// A picture at a width in pixels, or some rows of it.
@@ -162,7 +174,14 @@ enum Error {
 type Learn = Box<dyn Fn(Key, usize, Size) + Send + Sync>;
 
 /// The threads end with it.
-pub struct Gallery(Readers<Inner>);
+pub struct Gallery {
+    inner: Arc<Inner>,
+    /// Those of a server that is gone have nothing more to do.
+    readers: Mutex<HashMap<ShelfId, Readers<Reading>>>,
+}
+
+/// What the threads of a shelf read.
+struct Reading(Arc<Inner>);
 
 struct Inner {
     shelves: Arc<Shelves>,
@@ -193,35 +212,70 @@ impl Gallery {
             room: Room::new(limits.decoded, processors.saturating_sub(1), limits.largest),
             learn,
         };
-        Ok(Self(Readers::open(inner, READERS)?))
+        Ok(Self {
+            inner: Arc::new(inner),
+            readers: Mutex::default(),
+        })
+    }
+
+    fn readers(&self) -> MutexGuard<'_, HashMap<ShelfId, Readers<Reading>>> {
+        self.readers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn show(&self, asked: Asked, reply: Box<dyn Reply>) {
-        self.0.ask((asked, reply));
+        let mut readers = self.readers();
+        match self.of(asked.subject.shelf(), &mut readers) {
+            Ok(readers) => readers.ask((asked, reply)),
+            Err(error) => {
+                warn!(%error, "a picture is missing");
+                reply.finish(0, 0, &[]);
+            }
+        }
+    }
+
+    /// The threads of a shelf, which start with the first picture.
+    fn of<'a>(
+        &self,
+        shelf: ShelfId,
+        readers: &'a mut HashMap<ShelfId, Readers<Reading>>,
+    ) -> io::Result<&'a Readers<Reading>> {
+        Ok(match readers.entry(shelf) {
+            Entry::Occupied(readers) => readers.into_mut(),
+            Entry::Vacant(place) => {
+                place.insert(Readers::open(Reading(Arc::clone(&self.inner)), READERS)?)
+            }
+        })
     }
 
     /// Forgets the pictures of a shelf: others may have taken their places.
     pub fn forget(&self, shelf: ShelfId) {
-        let inner = self.0.read();
+        let inner = &self.inner;
         inner.covers.forget(|(of, _)| *of == shelf);
         inner.pages.forget(|(book, _)| book.shelf == shelf);
-        inner.fitted.forget(|(subject, _)| match subject {
-            Subject::Cover(of, _) => *of == shelf,
-            Subject::Page(book, _) | Subject::Text(book, _) => book.shelf == shelf,
-        });
+        inner.fitted.forget(|(subject, _)| subject.shelf() == shelf);
     }
 
     /// Reads these pages of a book, at these widths, when there is nothing else to
     /// do; and nothing any more of what was to be read before.
     pub fn prepare(&self, ahead: Option<(Key, Vec<(usize, u32)>)>) {
-        self.0.prepare(ahead.into_iter().flat_map(|(book, pages)| {
-            let pages = pages.into_iter();
-            pages.map(move |(page, width)| (book.clone(), page, width))
-        }));
+        let mut readers = self.readers();
+        for readers in readers.values() {
+            readers.prepare([]);
+        }
+        let Some((book, pages)) = ahead else {
+            return;
+        };
+        match self.of(book.shelf, &mut readers) {
+            Ok(readers) => {
+                let pages = pages.into_iter();
+                readers.prepare(pages.map(|(page, width)| (book.clone(), page, width)));
+            }
+            Err(error) => warn!(%error, "the next pages are not ready"),
+        }
     }
 }
 
-impl Read for Inner {
+impl Read for Reading {
     type Asked = (Asked, Box<dyn Reply>);
     /// A page of a book, and its width.
     type Ahead = (Key, usize, u32);
@@ -235,7 +289,7 @@ impl Read for Inner {
     }
 
     fn answer(&self, (asked, reply): Self::Asked) {
-        match self.fitted(&asked) {
+        match self.0.fitted(&asked) {
             Ok(picture) => {
                 let (top, height) = asked.rows.unwrap_or((0, picture.height));
                 let height = height.min(picture.height.saturating_sub(top));
@@ -252,8 +306,8 @@ impl Read for Inner {
 
     fn prepare(&self, (book, page, width): Self::Ahead) {
         let key = (Subject::Page(book.clone(), page), width);
-        let ready = self.fitted.get(&key, || {
-            let (whole, _place) = self.read(&book, page)?;
+        let ready = self.0.fitted.get(&key, || {
+            let (whole, _place) = self.0.read(&book, page)?;
             Ok::<_, Error>(picture::fit(&whole, width)?)
         });
         if let Err(error) = ready {
@@ -308,6 +362,7 @@ mod tests {
     use super::*;
     use crate::copies::Store;
     use crate::drive::Drives;
+    use crate::server::Places;
     use crate::shelf::Shelf;
     use crate::state::DRIVES;
     use hearth_kit::notes::Notes;
@@ -340,7 +395,7 @@ mod tests {
         let shelves = Arc::new(Shelves::new(
             Arc::new(drives),
             Store::new(state.path().join("books")),
-            state.path().join("read.json"),
+            Places::open(state.path().join("read.json"))?,
         ));
         let gallery = Gallery::open(
             Arc::clone(&shelves),

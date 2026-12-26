@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use hearth_kit::notes::Notes;
+use hearth_kit::servers::Account as _;
 use serde::{Deserialize, Serialize};
 use ureq::http::Response;
 use ureq::http::header::{AUTHORIZATION, HeaderName, WWW_AUTHENTICATE};
@@ -25,8 +25,8 @@ use url::Url;
 
 use super::file::{Ask, Files};
 use super::{
-    ANSWER_WITHIN, Account, Error, Found, Kind, LARGEST_ANSWER, MOST_REDIRECTS, Result, agent,
-    answered, bytes,
+    ANSWER_WITHIN, Account, Error, Found, Kind, LARGEST_ANSWER, MOST_REDIRECTS, Places, Result,
+    agent, answered, bytes,
 };
 use crate::archive::Source;
 use crate::naming::Name;
@@ -248,7 +248,7 @@ pub struct Opds {
     /// What tells the places of this reader from those of another.
     reader: String,
     /// `None` once nobody reads from it.
-    places: Mutex<Option<Notes<Place>>>,
+    places: Mutex<Option<Places>>,
     /// The books that were seen, by their ids, and the series of each.
     seen: Mutex<HashMap<String, (String, Entry)>>,
     /// How many pages the books have that were opened from their files.
@@ -276,12 +276,12 @@ impl Opds {
         account: &Account,
         key: &str,
         shelf: ShelfId,
-        places: Notes<Place>,
+        places: Places,
     ) -> Result<Self> {
         Ok(Self {
             client: Client::new(&account.address, key)?,
             shelf,
-            reader: account.reader(),
+            reader: account.owner(),
             places: Mutex::new(Some(places)),
             seen: Mutex::default(),
             lengths: Mutex::default(),
@@ -348,7 +348,7 @@ impl Opds {
     /// A book of a series, where the reader left it.
     fn book(&self, series: &Series, id: String, entry: Entry) -> Book {
         let place = self.note(&entry);
-        let place = place.and_then(|note| lock(&self.places).as_ref()?.of(&note));
+        let place = place.and_then(|note| lock(&self.places).as_ref()?.lock().of(&note));
         let known = lock(&self.lengths).get(&id).copied();
         let length = known.or_else(|| place.as_ref()?.length);
         let is_novel = entry.is_novel();
@@ -437,8 +437,8 @@ impl Opds {
         // A feed of what is new does not hold it for long.
         let kept = || {
             let places = lock(&self.places);
-            let mut kept = places.iter().flat_map(Notes::values);
-            let mut kept = kept.by_ref().filter(|place| place.book == id);
+            let places = places.as_ref()?.lock();
+            let mut kept = places.values().filter(|place| place.book == id);
             kept.next().map(|place| place.entry.clone())
         };
         let entry = found.or_else(kept).ok_or(shelf::Error::Gone)?;
@@ -496,7 +496,7 @@ impl Shelf for Opds {
     fn started(&self) -> shelf::Result<Vec<Book>> {
         let mut places: Vec<Place> = {
             let places = lock(&self.places);
-            let own = places.iter().flat_map(Notes::all);
+            let own = places.iter().flat_map(|places| places.lock().all());
             let own = own.filter(|(note, _)| note.starts_with(&format!("{} ", self.reader)));
             let own = own.map(|(_, place)| place);
             own.filter(|place| place.progress != Progress::default())
@@ -648,8 +648,8 @@ impl Shelf for Opds {
         let (series, entry) = self.find(book)?;
         let note = self.note(&entry).ok_or(shelf::Error::Gone)?;
         let known = lock(&self.lengths).get(book).copied();
-        let mut places = lock(&self.places);
-        let places = places.as_mut().ok_or(shelf::Error::Unwanted)?;
+        let places = lock(&self.places);
+        let mut places = places.as_ref().ok_or(shelf::Error::Unwanted)?.lock();
         let place = Place {
             series,
             book: book.to_owned(),

@@ -21,6 +21,11 @@ ListView {
         cancelFlick();
     }
 
+    // A finger sends the list back to its start.
+    function rise() {
+        glide.rise();
+    }
+
     // Sends the list to the focus from wherever it is, and then where it goes. Under
     // a finger the list stays there: what it opens takes the focus where it was
     // touched.

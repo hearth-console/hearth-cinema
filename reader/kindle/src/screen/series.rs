@@ -23,10 +23,11 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
     };
     let start = head(paint, scene, "");
     let Some(details) = &page.details else {
-        let text = page
-            .trouble
-            .map_or(words.loading, |it| trouble(it, words).title);
-        return alone(paint, text);
+        let server = scene.state.server_among(page.series.key.shelf);
+        let text = page.trouble.map_or(words.loading.to_owned(), |it| {
+            trouble(it, server.as_deref(), words).title
+        });
+        return alone(paint, &text);
     };
     let under = start + paint.px(426 + 46);
     let row = paint.px(ROW);

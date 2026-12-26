@@ -63,10 +63,7 @@ pub mod ffi {
     #[namespace = "hearth::Reading"]
     enum Page {
         Home,
-        Grid,
-        Series,
-        Pages,
-        Asking,
+        Library,
         Settings,
     }
 
@@ -76,7 +73,10 @@ pub mod ffi {
     enum Over {
         NothingOver,
         Quitting,
+        /// What can be done with a server.
+        OfServer,
         SigningOut,
+        Replacing,
         AskingForDrives,
         /// What can be done with a book.
         OfBook,
@@ -115,24 +115,33 @@ pub mod ffi {
         #[qml_uncreatable]
         #[qproperty(i32, button_labels, cxx_name = "buttonLabels", READ = button_labels, NOTIFY = hand_changed)]
         #[qproperty(bool, confirms_right, cxx_name = "confirmsRight", READ = confirms_right, NOTIFY = hand_changed)]
-        #[qproperty(Page, page, READ = page, NOTIFY = changed)]
+        /// The page of the menu that is open.
+        #[qproperty(Page, root, READ = root, NOTIFY = changed)]
+        /// The one that is seen over it, if there is one, by its kind and how many
+        /// there are.
+        #[qproperty(QString, above, READ = above, NOTIFY = changed)]
         #[qproperty(Over, over, READ = over, NOTIFY = changed)]
         /// The button of the dialog that has the focus.
         #[qproperty(i32, over_focus, cxx_name = "overFocus", READ = over_focus, NOTIFY = changed)]
-        /// The two places that the dialog is about.
-        #[qproperty(QMap_QString_QVariant, places, READ = places, NOTIFY = changed)]
         /// A book is about to be read.
         #[qproperty(bool, opening, READ = opening, NOTIFY = changed)]
-        /// Changes with what the cards show.
-        #[qproperty(i32, edition, READ = edition, NOTIFY = changed)]
+        /// Changes with what the cards that are there show: those of the home, and those
+        /// of the other pages.
+        #[qproperty(i32, home_edition, cxx_name = "homeEdition", READ, NOTIFY)]
+        #[qproperty(i32, edition, READ, NOTIFY)]
         /// What each page draws, as `src/bridge/view.rs` describes it.
-        #[qproperty(QMap_QString_QVariant, home, READ = home, NOTIFY = changed)]
-        #[qproperty(QMap_QString_QVariant, featured, READ = featured, NOTIFY = changed)]
-        #[qproperty(QMap_QString_QVariant, grid, READ = grid, NOTIFY = changed)]
-        #[qproperty(QMap_QString_QVariant, series, READ = series, NOTIFY = changed)]
-        #[qproperty(QMap_QString_QVariant, reading, READ = reading, NOTIFY = changed)]
-        #[qproperty(QMap_QString_QVariant, settings, READ = settings, NOTIFY = changed)]
-        #[qproperty(QMap_QString_QVariant, asking, READ = asking, NOTIFY = changed)]
+        #[qproperty(QMap_QString_QVariant, menu, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, home, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, featured, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, library, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, grid, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, series, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, reading, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, settings, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, servers, READ, NOTIFY)]
+        #[qproperty(QMap_QString_QVariant, asking, READ, NOTIFY)]
+        /// The two places that the dialog is about.
+        #[qproperty(QMap_QString_QVariant, places, READ, NOTIFY)]
         #[qproperty(*mut TextEntryView, text_entry, cxx_name = "textEntry", READ = text_entry, CONSTANT)]
         /// What the reader presses goes to the on-screen keyboard.
         #[qproperty(bool, typing, READ = typing, NOTIFY = changed)]
@@ -145,20 +154,15 @@ pub mod ffi {
         fn button_labels(self: &Reader) -> i32;
         #[cxx_name = "confirmsRight"]
         fn confirms_right(self: &Reader) -> bool;
-        fn page(self: &Reader) -> Page;
+        fn root(self: &Reader) -> Page;
+        fn above(self: &Reader) -> QString;
+        /// Whether the pages of a book are seen.
+        #[cxx_name = "isRead"]
+        fn is_read(self: &Reader) -> bool;
         fn over(self: &Reader) -> Over;
         #[cxx_name = "overFocus"]
         fn over_focus(self: &Reader) -> i32;
-        fn places(self: &Reader) -> QMap_QString_QVariant;
         fn opening(self: &Reader) -> bool;
-        fn edition(self: &Reader) -> i32;
-        fn home(self: &Reader) -> QMap_QString_QVariant;
-        fn featured(self: &Reader) -> QMap_QString_QVariant;
-        fn grid(self: &Reader) -> QMap_QString_QVariant;
-        fn series(self: &Reader) -> QMap_QString_QVariant;
-        fn reading(self: &Reader) -> QMap_QString_QVariant;
-        fn settings(self: &Reader) -> QMap_QString_QVariant;
-        fn asking(self: &Reader) -> QMap_QString_QVariant;
         #[cxx_name = "textEntry"]
         fn text_entry(self: &Reader) -> *mut TextEntryView;
         fn typing(self: &Reader) -> bool;
@@ -176,7 +180,7 @@ pub mod ffi {
         fn home_card_at(self: &Reader, row: i32, column: i32) -> QMap_QString_QVariant;
         #[qinvokable]
         #[cxx_name = "gridCardAt"]
-        fn grid_card_at(self: &Reader, index: i32) -> QMap_QString_QVariant;
+        fn grid_card_at(self: &Reader, place: i32, index: i32) -> QMap_QString_QVariant;
         #[qinvokable]
         #[cxx_name = "bookAt"]
         fn book_at(self: &Reader, index: i32) -> QMap_QString_QVariant;
@@ -228,10 +232,14 @@ pub mod ffi {
         #[qinvokable]
         fn tick(self: Pin<&mut Reader>);
 
-        /// A finger touched a card or a button. On the home screen, the row 0
-        /// is at the top; on the page of a series, it is the button.
+        /// A finger touched a card or a button. On the page of a series, the row 0
+        /// is that of the buttons.
         #[qinvokable]
         fn choose(self: Pin<&mut Reader>, row: i32, column: i32);
+        /// A finger touched an entry of the menu.
+        #[qinvokable]
+        #[cxx_name = "chooseTop"]
+        fn choose_top(self: Pin<&mut Reader>, top: i32);
         /// A finger stayed on a book.
         #[qinvokable]
         #[cxx_name = "chooseLong"]
@@ -311,6 +319,9 @@ pub mod ffi {
         /// The strip has to move by most of a screen.
         #[qsignal]
         fn leapt(self: Pin<&mut Reader>, down: bool);
+        /// The page of the menu has to show its start.
+        #[qsignal]
+        fn returned(self: Pin<&mut Reader>);
         /// The reader leaves the application.
         #[qsignal]
         fn left(self: Pin<&mut Reader>);
@@ -327,6 +338,19 @@ type Object = cxx_qt_lib::QMap<cxx_qt_lib::QMapPair_QString_QVariant>;
 /// A type of this module, which cxx-qt asks for.
 pub struct ReaderRust {
     table: Table,
+    home_edition: i32,
+    edition: i32,
+    menu: Object,
+    home: Object,
+    featured: Object,
+    library: Object,
+    grid: Object,
+    series: Object,
+    reading: Object,
+    settings: Object,
+    servers: Object,
+    asking: Object,
+    places: Object,
     ticking: bool,
     text_entry: UniquePtr<TextEntryView>,
 }
@@ -356,22 +380,29 @@ impl Reader {
         self.table.hand.confirms_right
     }
 
-    pub fn page(&self) -> ffi::Page {
-        match self.state().page() {
-            Page::Home => ffi::Page::Home,
-            Page::Grid => ffi::Page::Grid,
-            Page::Series => ffi::Page::Series,
-            Page::Reading => ffi::Page::Pages,
-            Page::Asking => ffi::Page::Asking,
+    pub fn root(&self) -> ffi::Page {
+        match self.state().root() {
+            Page::Grid => ffi::Page::Library,
             Page::Settings => ffi::Page::Settings,
+            _ => ffi::Page::Home,
         }
+    }
+
+    pub fn is_read(&self) -> bool {
+        self.state().page() == Page::Reading
+    }
+
+    pub fn above(&self) -> QString {
+        view::above(self.state())
     }
 
     pub fn over(&self) -> ffi::Over {
         match self.state().dialog().map(|(dialog, _)| dialog) {
             None => ffi::Over::NothingOver,
             Some(Dialog::Quit) => ffi::Over::Quitting,
-            Some(Dialog::SignOut) => ffi::Over::SigningOut,
+            Some(Dialog::Server(_)) => ffi::Over::OfServer,
+            Some(Dialog::SignOut(_)) => ffi::Over::SigningOut,
+            Some(Dialog::Replace(_)) => ffi::Over::Replacing,
             Some(Dialog::Drives) => ffi::Over::AskingForDrives,
             Some(Dialog::Book { .. }) => ffi::Over::OfBook,
             Some(Dialog::Removal { of_series: true }) => ffi::Over::RemovingSeries,
@@ -390,44 +421,8 @@ impl Reader {
         focus.and_then(|it| i32::try_from(it).ok()).unwrap_or(-1)
     }
 
-    pub fn places(&self) -> Object {
-        view::places(self.state())
-    }
-
     pub fn opening(&self) -> bool {
         self.state().is_opening()
-    }
-
-    pub fn edition(&self) -> i32 {
-        self.state().edition()
-    }
-
-    pub fn home(&self) -> Object {
-        view::home(self.state())
-    }
-
-    pub fn featured(&self) -> Object {
-        view::featured(self.state())
-    }
-
-    pub fn grid(&self) -> Object {
-        view::grid(self.state())
-    }
-
-    pub fn series(&self) -> Object {
-        view::series_page(self.state())
-    }
-
-    pub fn reading(&self) -> Object {
-        view::reading(self.state())
-    }
-
-    pub fn settings(&self) -> Object {
-        view::settings(self.state())
-    }
-
-    pub fn asking(&self) -> Object {
-        view::asking(self.state())
     }
 
     pub fn text_entry(&self) -> *mut TextEntryView {
@@ -454,8 +449,8 @@ impl Reader {
         view::home_card(self.state(), index(row), index(column))
     }
 
-    pub fn grid_card_at(&self, card: i32) -> Object {
-        view::grid_card(self.state(), index(card))
+    pub fn grid_card_at(&self, place: i32, card: i32) -> Object {
+        view::grid_card(self.state(), index(place), index(card))
     }
 
     pub fn book_at(&self, book: i32) -> Object {
@@ -591,6 +586,10 @@ impl Reader {
         self.adapt(|state| state.choose(index(row), index(column)));
     }
 
+    pub fn choose_top(self: Pin<&mut Self>, top: i32) {
+        self.adapt(|state| state.choose_top(index(top)));
+    }
+
     pub fn choose_long(self: Pin<&mut Self>, column: i32) {
         self.adapt(|state| state.choose_long(index(column)));
     }
@@ -704,7 +703,12 @@ impl Reader {
         }
         let signs = table.session.state.take_signs();
         let has_left = table.session.state.has_left();
+        let differs = self.as_mut().describe();
         self.as_mut().changed();
+        // Only what is about a change is made again.
+        for tell in differs {
+            tell(self.as_mut());
+        }
         // Once the pages are there.
         for sign in signs {
             match sign {
@@ -714,11 +718,51 @@ impl Reader {
                     self.as_mut().placed(page);
                 }
                 Sign::Leap(down) => self.as_mut().leapt(down),
+                Sign::Start => self.as_mut().returned(),
             }
         }
         if has_left {
             self.left();
         }
+    }
+}
+
+macro_rules! describe {
+    ($reader:ident, $($name:ident: $describe:expr => $tell:path,)*) => {{
+        let mut state = $reader.as_mut().rust_mut();
+        let ReaderRust { table, $($name,)* .. } = &mut *state;
+        let state = &table.session.state;
+        let mut differs: Vec<fn(Pin<&mut Reader>)> = Vec::new();
+        $(
+            let described = ($describe)(state);
+            if *$name != described {
+                *$name = described;
+                differs.push($tell);
+            }
+        )*
+        differs
+    }};
+}
+
+impl Reader {
+    /// Describes what is seen, and has the signals of what differs from before.
+    fn describe(mut self: Pin<&mut Self>) -> Vec<fn(Pin<&mut Self>)> {
+        describe!(
+            self,
+            home_edition: |state: &State| state.home.edition => Self::home_edition_changed,
+            edition: State::edition => Self::edition_changed,
+            menu: view::menu => Self::menu_changed,
+            home: view::home => Self::home_changed,
+            featured: view::featured => Self::featured_changed,
+            library: view::library => Self::library_changed,
+            grid: view::grid => Self::grid_changed,
+            series: view::series_page => Self::series_changed,
+            reading: view::reading => Self::reading_changed,
+            settings: view::settings => Self::settings_changed,
+            servers: view::servers => Self::servers_changed,
+            asking: view::asking => Self::asking_changed,
+            places: view::places => Self::places_changed,
+        )
     }
 }
 
@@ -772,7 +816,10 @@ impl cxx_qt::Constructor<(ReaderSetup,)> for Reader {
         *setup.state
     }
 
-    fn initialize(self: Pin<&mut Self>, (): ()) {}
+    /// Nothing shows it yet: no signal is needed.
+    fn initialize(self: Pin<&mut Self>, (): ()) {
+        self.describe();
+    }
 }
 
 /// A reader with this state, on the thread of the Qt event loop.
@@ -780,6 +827,19 @@ pub fn new(table: Table) -> UniquePtr<Reader> {
     ffi::new_reader(ReaderSetup {
         state: Box::new(ReaderRust {
             table,
+            home_edition: 0,
+            edition: 0,
+            menu: Object::default(),
+            home: Object::default(),
+            featured: Object::default(),
+            library: Object::default(),
+            grid: Object::default(),
+            series: Object::default(),
+            reading: Object::default(),
+            settings: Object::default(),
+            servers: Object::default(),
+            asking: Object::default(),
+            places: Object::default(),
             ticking: false,
             text_entry: TextEntryView::create(),
         }),

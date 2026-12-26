@@ -11,6 +11,7 @@ Item {
     required property Music music
     required property WindowMetrics metrics
 
+    readonly property string name: qsTr("Settings")
     readonly property var server: music.server
 
     function details(): string {
@@ -22,23 +23,11 @@ Item {
         return qsTr("Signed in as %1, at %2.").arg(server.name).arg(server.address);
     }
 
-    UiText {
-        id: title
-
-        // After the way back.
-        x: root.metrics.marginX + (Touch.used ? 112 * root.metrics.unit : 0)
-        y: root.metrics.upright ? 34 * root.metrics.unit : root.metrics.marginTop
-        height: (root.metrics.upright ? 88 : 72) * root.metrics.unit
-        verticalAlignment: Text.AlignVCenter
-        metrics: root.metrics
-        textStyle: UiText.Title
-        text: qsTr("Settings")
-    }
-
     QuitButton {
         anchors.right: parent.right
         anchors.rightMargin: root.metrics.marginX
-        anchors.verticalCenter: title.verticalCenter
+        // On the line of the name.
+        y: (root.metrics.upright ? 78 : 54) * root.metrics.unit - height / 2
         metrics: root.metrics
         onChosen: root.music.quit()
     }

@@ -98,6 +98,8 @@ pub struct Novel {
     over: Option<Over>,
     /// Where the reader is was kept before it was known how much of the book it is.
     is_owed: bool,
+    /// Changes when other pages may be seen in the same place.
+    edition: i32,
     wishes: Vec<Wish>,
 }
 
@@ -142,6 +144,7 @@ impl Novel {
             turned: MIDDLE,
             over: None,
             is_owed: false,
+            edition: 0,
             wishes: Vec::new(),
         };
         if let Some(Goal::Spot(spot)) = novel.goal {
@@ -188,6 +191,11 @@ impl Novel {
         self.parts = vec![None; self.outline.parts.len()];
         self.is_stopped = false;
         self.wishes.push(Wish::Lay(sheets, self.missing()));
+        self.edition = self.edition.wrapping_add(1);
+    }
+
+    pub fn edition(&self) -> i32 {
+        self.edition
     }
 
     /// The parts whose pages are not known, those that are read next first.
@@ -231,6 +239,7 @@ impl Novel {
         if self.is_owed && self.lengths().is_some() {
             self.mark();
         }
+        self.edition = self.edition.wrapping_add(1);
     }
 
     /// Goes where the reader wants to be, once it is known.

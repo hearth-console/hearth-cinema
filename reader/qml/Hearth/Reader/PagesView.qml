@@ -14,6 +14,7 @@ Item {
     required property bool covered
 
     readonly property var view: reader.reading
+    readonly property bool leads: true
 
     readonly property bool isText: view.display === "text"
 

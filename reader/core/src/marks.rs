@@ -13,13 +13,14 @@ use tracing::{info, warn};
 
 use crate::retry;
 use crate::server;
-use crate::shelf::{self, Book, Mark, Progress, Shelf};
+use crate::shelf::{self, Book, Mark, Progress, Shelf, ShelfId};
 use crate::shelves::Shelves;
 
 /// Told that the server heard something, on the thread that tells it.
 type Heard = Box<dyn Fn() + Send>;
 
-/// The thread that tells the server ends with it, once it has told the last.
+/// Those that one server is owed. The thread that tells it ends with this, once it has
+/// told the last.
 pub struct Marks {
     owed: Arc<Owed>,
     more: Sender<()>,
@@ -43,6 +44,7 @@ enum Told {
 }
 
 struct Teller {
+    server: ShelfId,
     shelves: Arc<Shelves>,
     owed: Arc<Owed>,
     heard: Heard,
@@ -147,10 +149,12 @@ impl Marks {
     pub fn open(
         owed: Arc<Owed>,
         shelves: Arc<Shelves>,
+        server: ShelfId,
         heard: Heard,
         done: Sender<()>,
     ) -> io::Result<Self> {
         let teller = Teller {
+            server,
             shelves,
             owed: Arc::clone(&owed),
             heard,
@@ -183,27 +187,25 @@ impl Marks {
 }
 
 impl Teller {
-    /// Tells the server that is linked all that it has not heard; false when
-    /// something is left for later.
+    /// Tells the server all that it has not heard; false when something is left for
+    /// later.
     fn tell(&self) -> bool {
         let owed: Vec<String> = self.owed.marks().names().map(str::to_owned).collect();
+        // The reader may have signed out in the meantime.
+        let Ok(shelf) = self.shelves.of(self.server) else {
+            return true;
+        };
         let mut is_all_told = true;
         let mut has_heard = false;
         for name in owed {
             // It is for another server.
-            let Some(book) = self.shelves.book(&name) else {
-                is_all_told = false;
-                continue;
-            };
-            // The reader may have signed out in the meantime.
-            let Ok(shelf) = self.shelves.of(book.shelf) else {
-                is_all_told = false;
+            let Some(book) = self.shelves.book(self.server, &name) else {
                 continue;
             };
             let Some(debt) = self.owed.marks().of(&name) else {
                 continue;
             };
-            let told = match self.tell_of(&*shelf, &book.id, &name, &debt) {
+            let told = match self.tell_of(&*shelf, &book, &name, &debt) {
                 Err(error) => {
                     warn!(%error, "the server does not know where the reader is");
                     if shelf.libraries().is_err() {

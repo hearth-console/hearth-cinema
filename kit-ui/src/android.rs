@@ -7,6 +7,7 @@
 mod decoders;
 
 use std::collections::HashMap;
+use std::env;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_void};
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -90,6 +91,8 @@ pub unsafe fn run(
         .map(|value| unsafe { CStr::from_ptr(*value) })
         .map(|value| OsStr::from_bytes(value.to_bytes()).to_owned())
         .collect();
+    // `HearthActivity` tells whether the screen feels a finger.
+    touch::set_touched(env::var_os("HEARTH_TOUCH").is_some());
     let status = c_int::from(!application(arguments));
     // The last function given is the first that `exit`, which Qt calls next, runs.
     // SAFETY: `end` lasts as long as the process. Without room for it, the

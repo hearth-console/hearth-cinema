@@ -12,6 +12,7 @@ Item {
     required property bool covered
 
     readonly property var view: reader.asking
+    readonly property bool leads: true
 
     function title(): string {
         switch (view.question) {
@@ -23,6 +24,8 @@ Item {
             return qsTr("What is the password?");
         case "search":
             return qsTr("Search for a series");
+        case "server-name":
+            return qsTr("What do you want to call this server?");
         default:
             return "";
         }
@@ -50,7 +53,7 @@ Item {
         case "untrusted":
             return qsTr("The certificate of this server cannot be trusted.");
         case "no-server":
-            return qsTr("There is no comic server at this address.");
+            return qsTr("There is no server of comics or novels at this address.");
         case "too-old":
             return qsTr("This server is too old. Its owner can update it.");
         case "refused":

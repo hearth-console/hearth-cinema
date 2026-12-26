@@ -129,7 +129,6 @@ words! {
     quit_detail: "Your place in each book is kept.",
         "Votre page est conservée dans chaque livre.";
     sign_out: "Sign out", "Se déconnecter";
-    sign_out_question: "Sign out of your server?", "Se déconnecter de votre serveur\u{a0}?";
     sign_out_detail: "Your comics stay on the server, and your place in each of them too. The downloads are removed.",
         "Vos BD restent sur le serveur, et la page où vous en êtes aussi. Les téléchargements sont supprimés.";
     sign_out_detail_places: "Your comics stay on the server. Your place in each of them and the downloads are removed.",
@@ -148,21 +147,31 @@ words! {
     refused: "The server doesn't let your account read it. Ask the person who runs the server, or sign in again in the settings.",
         "Le serveur ne laisse pas votre compte le lire. Demandez à la personne qui s’occupe du serveur, ou reconnectez-vous dans les réglages.";
     in_a_moment: "Try again in a moment.", "Réessayez dans un instant.";
-    server: "Comic server", "Serveur de BD";
-    server_detail: "Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere.",
-        "Komga, Kavita, Jellyfin ou OPDS, sur un ordinateur chez vous ou ailleurs.";
+    servers: "Servers", "Serveurs";
+    open: "Open", "Ouvrir";
+    link_a_server: "Link a server", "Relier un serveur";
+    rename: "Rename", "Renommer";
+    change_account: "Change account", "Changer de compte";
+    reconnect: "Sign in again", "Se reconnecter";
+    connected: "Connected", "Connecté";
+    not_answering: "Not answering", "Ne répond pas";
+    in_trouble: "In trouble", "En difficulté";
+    server_detail: "Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere. Several can be linked.",
+        "Komga, Kavita, Jellyfin ou OPDS, sur un ordinateur chez vous ou ailleurs. Vous pouvez en relier plusieurs.";
     link: "Link", "Relier";
     ask_address: "What is the address of your server?",
         "Quelle est l’adresse de votre serveur\u{a0}?";
     ask_name: "What is the name of your account?", "Quel est le nom de votre compte\u{a0}?";
+    ask_server_name: "What do you want to call this server?",
+        "Comment voulez-vous appeler ce serveur\u{a0}?";
     ask_password: "What is the password?", "Quel est le mot de passe\u{a0}?";
     address_detail: "Komga, Kavita, Jellyfin or an OPDS catalogue, such as 192.168.1.5 or comics.example.org",
         "Komga, Kavita, Jellyfin ou un catalogue OPDS, par exemple 192.168.1.5 ou comics.example.org";
     no_answer: "Nothing answers at this address.", "Rien ne répond à cette adresse.";
     untrusted: "The certificate of this server cannot be trusted.",
         "Le certificat de ce serveur n’est pas fiable.";
-    no_server: "There is no comic server at this address.",
-        "Il n’y a pas de serveur de BD à cette adresse.";
+    no_server: "There is no server of comics or novels at this address.",
+        "Il n’y a pas de serveur de BD ou de romans à cette adresse.";
     too_old: "This server is too old. Its owner can update it.",
         "Ce serveur est trop ancien. Son propriétaire peut le mettre à jour.";
     wrong_password: "The name or the password is wrong.",
@@ -329,12 +338,44 @@ impl Words {
         }
     }
 
-    pub fn signed_in(&self, name: &str, address: &str) -> String {
-        match (self.language, name) {
-            (Language::English, "") => format!("Linked to {address}."),
-            (Language::English, _) => format!("Signed in as {name}, at {address}."),
-            (Language::French, "") => format!("Relié à {address}."),
-            (Language::French, _) => format!("Connecté en tant que {name}, à {address}."),
+    pub fn sign_out_of(&self, server: &str) -> String {
+        let server = self.quoted(server);
+        match self.language {
+            Language::English => format!("Sign out of {server}?"),
+            Language::French => format!("Se déconnecter de {server}{NO_BREAK}?"),
+        }
+    }
+
+    pub fn change_account_of(&self, server: &str) -> String {
+        let server = self.quoted(server);
+        match self.language {
+            Language::English => format!("Change the account of {server}?"),
+            Language::French => format!("Changer le compte de {server}{NO_BREAK}?"),
+        }
+    }
+
+    pub fn unreachable_named(&self, server: &str) -> String {
+        let server = self.quoted(server);
+        match self.language {
+            Language::English => format!("The {server} server isn't answering."),
+            Language::French => format!("Le serveur {server} ne répond pas."),
+        }
+    }
+
+    pub fn sign_in_again_to(&self, server: &str) -> String {
+        let server = self.quoted(server);
+        match self.language {
+            Language::English => format!("The {server} server asks you to sign in again."),
+            Language::French => format!("Le serveur {server} vous demande de vous reconnecter."),
+        }
+    }
+
+    /// An account, and the address of its server.
+    pub fn person_at(&self, person: &str, host: &str) -> String {
+        match (self.language, person) {
+            (_, "") => host.to_owned(),
+            (Language::English, _) => format!("{person}, at {host}"),
+            (Language::French, _) => format!("{person}, sur {host}"),
         }
     }
 

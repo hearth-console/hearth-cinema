@@ -13,18 +13,11 @@ Item {
     required property WindowMetrics metrics
 
     required property real footHeight
-    // How far down a finger left it, or -1 to open it on what has the focus.
-    required property real kept
 
-    readonly property real scrolled: rows.contentY - rows.originY + rows.topMargin
+    readonly property Flickable scroller: rows
     readonly property var browse: music.browse
     readonly property var featured: browse.featured
     readonly property real cardWidth: metrics.upright ? metrics.rowCardWidth(330 * metrics.unit) : metrics.libraryTile
-
-    Component.onCompleted: {
-        if (kept >= 0)
-            rows.contentY = rows.originY - rows.topMargin + kept;
-    }
 
     function heading(about: int): string {
         switch (about) {

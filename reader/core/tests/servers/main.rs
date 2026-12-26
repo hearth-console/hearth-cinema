@@ -22,7 +22,7 @@ use hearth_reader_core::naming::Kind;
 use hearth_reader_core::novel;
 use hearth_reader_core::picture;
 use hearth_reader_core::room::Room;
-use hearth_reader_core::server::{self, Account, Error};
+use hearth_reader_core::server::{self, Account, Error, Places};
 use hearth_reader_core::shelf::{
     Category, CategoryKind, Cover, Details, Flow, Inside, Progress, Shelf, Spot,
 };
@@ -225,9 +225,13 @@ fn copy(account: &Account) -> TestResult {
     let within = |name: &str| state.path().join(name);
     let drives = Drives::new(DRIVES, Notes::open(within("places.json"))?);
     let store = Store::new(within("books"));
-    let shelves = Arc::new(Shelves::new(Arc::new(drives), store, within("read.json")));
+    let shelves = Arc::new(Shelves::new(
+        Arc::new(drives),
+        store,
+        Places::open(within("read.json"))?,
+    ));
     let id = shelves.link(account)?;
-    let (server, copies) = shelves.copied().ok_or("no server")?;
+    let (server, copies) = shelves.copied(id).ok_or("no server")?;
     let details = first_series(&*server)?;
     let book = details.books[0].key.clone();
     let novel = novel_series(&*server).ok();
@@ -237,7 +241,8 @@ fn copy(account: &Account) -> TestResult {
     copies.want(&details, std::slice::from_ref(&book))?;
     let (tells, told) = mpsc::channel();
     let _copier = Copier::start(
-        Arc::clone(&shelves),
+        Arc::clone(&server),
+        Arc::clone(&copies),
         Box::new(move |_, step| step == Step::UnderWay || tells.send(()).is_ok()),
     )?;
     for _ in 0..1 + usize::from(novel.is_some()) {
@@ -297,7 +302,7 @@ fn a_reader_reads_from_each_catalogue() -> TestResult {
         };
         let account = server::sign_in(&found, name, PASSWORD)?;
         let state = tempfile::tempdir()?;
-        let shelf = server::open(&account, 0, &state.path().join("read.json"))?;
+        let shelf = server::open(&account, 0, &Places::open(state.path().join("read.json"))?)?;
         let details = first_series(&*shelf)?;
         let book = &details.books[0];
         println!(
@@ -365,7 +370,7 @@ fn a_reader_reads_from_each_server() -> TestResult {
         );
         let account = server::sign_in(&found, reader, PASSWORD)?;
         let state = tempfile::tempdir()?;
-        let shelf = server::open(&account, 0, &state.path().join("read.json"))?;
+        let shelf = server::open(&account, 0, &Places::open(state.path().join("read.json"))?)?;
         read(&*shelf, found.kind)?;
         read_novel(&*shelf, found.kind)?;
         copy(&account)?;

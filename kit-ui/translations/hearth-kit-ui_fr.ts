@@ -94,6 +94,42 @@
     </message>
 </context>
 <context>
+    <name>ServerList</name>
+    <message>
+        <source>Connecting…</source>
+        <translation>Connexion…</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <extracomment>A server that answers.</extracomment>
+        <translation>Connecté</translation>
+    </message>
+    <message>
+        <source>Not answering</source>
+        <extracomment>A server that is off, or on another network.</extracomment>
+        <translation>Ne répond pas</translation>
+    </message>
+    <message>
+        <source>Sign in again</source>
+        <extracomment>A server that does not know the one who was signed in any more.</extracomment>
+        <translation>Se reconnecter</translation>
+    </message>
+    <message>
+        <source>In trouble</source>
+        <extracomment>A server that answers, but not as it should.</extracomment>
+        <translation>En difficulté</translation>
+    </message>
+    <message>
+        <source>Link a server</source>
+        <translation>Relier un serveur</translation>
+    </message>
+    <message>
+        <source>%1, at %2</source>
+        <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
+        <translation>%1, sur %2</translation>
+    </message>
+</context>
+<context>
     <name>TypingView</name>
     <message>
         <source>Cancel</source>

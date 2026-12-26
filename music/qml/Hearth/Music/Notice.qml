@@ -13,7 +13,7 @@ Rectangle {
     property string text
 
     // It hides what plays, which has the same place.
-    width: metrics.upright ? parent.width - 2 * x : 514 * metrics.unit
+    width: metrics.upright ? parent.width : 514 * metrics.unit
     height: (metrics.upright ? 104 : 80) * metrics.unit
     radius: metrics.radiusMedium
     color: Tokens.bgElevated

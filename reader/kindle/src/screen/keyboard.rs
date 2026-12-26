@@ -30,6 +30,7 @@ fn title(question: Question, words: &Words) -> &'static str {
         Question::Name => words.ask_name,
         Question::Password => words.ask_password,
         Question::Search => words.search,
+        Question::ServerName => words.ask_server_name,
     }
 }
 
@@ -54,7 +55,7 @@ fn detail(asking: &Asking, words: &Words) -> String {
             let server = asking.server().map_or("", Kind::name);
             words.name_on(server, asking.server().is_some_and(Kind::is_by_mail))
         }
-        Question::Password | Question::Search => String::new(),
+        Question::Password | Question::Search | Question::ServerName => String::new(),
     }
 }
 

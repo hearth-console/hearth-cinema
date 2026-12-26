@@ -13,6 +13,7 @@ clap.workspace = true
 fast_image_resize = "5"
 hearth-design.workspace = true
 hearth-ink = { path = "../ink" }
+hearth-kit.workspace = true
 hearth-reader-core = { path = "../core" }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system"] }
 tracing.workspace = true

@@ -1,32 +1,13 @@
 //! What is remembered of each item, by its name, from one run to the next.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use tracing::warn;
 
-use crate::files;
-
-/// Where a damaged file goes.
-fn aside(file: &Path) -> PathBuf {
-    file.with_extension("damaged")
-}
-
-fn remove(file: &Path) -> io::Result<()> {
-    match fs::remove_file(file) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        removed => removed,
-    }
-}
-
-/// Removes the file of some notes, and what was set aside of it.
-pub fn discard(file: &Path) -> io::Result<()> {
-    remove(file).and(remove(&aside(file)))
-}
+use crate::files::{self, aside, remove};
 
 /// One note for each of them, in a file.
 #[derive(Debug)]
@@ -41,20 +22,7 @@ impl<T: Clone + PartialEq + Serialize + DeserializeOwned> Notes<T> {
     /// The notes kept in `file`, which is written with the first one. A damaged
     /// file is set aside, and leaves none.
     pub fn open(file: PathBuf) -> io::Result<Self> {
-        let notes = match files::read(&file) {
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
-                ) =>
-            {
-                let aside = aside(&file);
-                warn!(%error, ?aside, "what was remembered cannot be read");
-                fs::rename(&file, aside)?;
-                BTreeMap::new()
-            }
-            read => read?.unwrap_or_default(),
-        };
+        let notes = files::read_undamaged(&file)?.unwrap_or_default();
         Ok(Self {
             file,
             notes,
@@ -127,6 +95,8 @@ impl<T: Clone + PartialEq + Serialize + DeserializeOwned> Notes<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;

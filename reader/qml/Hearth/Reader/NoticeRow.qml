@@ -9,6 +9,8 @@ Item {
 
     required property WindowMetrics metrics
     required property string notice
+    // The one that it is about, among several.
+    property string server
     required property bool focused
 
     signal chosen
@@ -28,7 +30,7 @@ Item {
             wrapMode: Text.Wrap
             metrics: root.metrics
             textStyle: UiText.Title
-            text: root.notice === "link" ? qsTr("Nothing to read yet") : Words.trouble(root.notice)
+            text: root.notice === "link" ? qsTr("Nothing to read yet") : Words.trouble(root.notice, root.server)
         }
 
         UiText {

@@ -55,6 +55,72 @@
         <source>Connecting…</source>
         <translation>Connexion…</translation>
     </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+</context>
+<context>
+    <name>BrowseHints</name>
+    <message>
+        <source>Choose</source>
+        <translation>Choisir</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Écouter</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Aléatoire</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Télécharger</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <extracomment>Removes the download.</extracomment>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Plus</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Accueil</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <extracomment>The bar at the top of the pages.</extracomment>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <extracomment>What can be done with an album or a song.</extracomment>
+        <translation>Options</translation>
+    </message>
 </context>
 <context>
     <name>CoverFace</name>
@@ -90,102 +156,6 @@
     <message>
         <source>Listen</source>
         <translation>Écouter</translation>
-    </message>
-    <message>
-        <source>Play in order</source>
-        <extracomment>Plays the songs in the order of the album again.</extracomment>
-        <translation>Dans l’ordre</translation>
-    </message>
-    <message>
-        <source>Shuffle</source>
-        <translation>Aléatoire</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <extracomment>The song before.</extracomment>
-        <translation>Précédent</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <extracomment>The song after.</extracomment>
-        <translation>Suivant</translation>
-    </message>
-    <message>
-        <source>Repeat</source>
-        <translation>Répéter</translation>
-    </message>
-    <message>
-        <source>Repeat one</source>
-        <extracomment>Repeats a single song.</extracomment>
-        <translation>Répéter le titre</translation>
-    </message>
-    <message>
-        <source>Stop repeating</source>
-        <translation>Ne plus répéter</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Ouvrir</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>Retour</translation>
-    </message>
-    <message>
-        <source>Cover</source>
-        <translation>Pochette</translation>
-    </message>
-    <message>
-        <source>Listen from here</source>
-        <extracomment>Goes on from the line of the song that is chosen.</extracomment>
-        <translation>Écouter à partir d’ici</translation>
-    </message>
-    <message>
-        <source>Remove from the queue</source>
-        <translation>Retirer de la file d’attente</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Quitter</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>Paroles</translation>
-    </message>
-    <message>
-        <source>Choose</source>
-        <translation>Choisir</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
-    </message>
-    <message>
-        <source>Menu</source>
-        <extracomment>The bar at the top of the pages.</extracomment>
-        <translation>Menu</translation>
-    </message>
-    <message>
-        <source>Home</source>
-        <translation>Accueil</translation>
-    </message>
-    <message>
-        <source>Options</source>
-        <extracomment>What can be done with an album or a song.</extracomment>
-        <translation>Options</translation>
-    </message>
-    <message>
-        <source>More</source>
-        <translation>Plus</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Télécharger</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <extracomment>Removes the download.</extracomment>
-        <translation>Supprimer</translation>
     </message>
 </context>
 <context>
@@ -392,6 +362,70 @@
     <message>
         <source>Remove the download</source>
         <translation>Supprimer le téléchargement</translation>
+    </message>
+</context>
+<context>
+    <name>PlayerPage</name>
+    <message>
+        <source>Play in order</source>
+        <extracomment>Plays the songs in the order of the album again.</extracomment>
+        <translation>Dans l’ordre</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Aléatoire</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <extracomment>The song before.</extracomment>
+        <translation>Précédent</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <extracomment>The song after.</extracomment>
+        <translation>Suivant</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Répéter</translation>
+    </message>
+    <message>
+        <source>Repeat one</source>
+        <extracomment>Repeats a single song.</extracomment>
+        <translation>Répéter le titre</translation>
+    </message>
+    <message>
+        <source>Stop repeating</source>
+        <translation>Ne plus répéter</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>Pochette</translation>
+    </message>
+    <message>
+        <source>Listen from here</source>
+        <extracomment>Goes on from the line of the song that is chosen.</extracomment>
+        <translation>Écouter à partir d’ici</translation>
+    </message>
+    <message>
+        <source>Remove from the queue</source>
+        <translation>Retirer de la file d’attente</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Écouter</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Paroles</translation>
     </message>
 </context>
 <context>

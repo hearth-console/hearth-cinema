@@ -8,6 +8,7 @@ pub mod keyboard;
 mod novel;
 mod parts;
 mod series;
+mod servers;
 mod settings;
 
 use hearth_ink::canvas::{BLACK, Canvas, Rect};
@@ -96,6 +97,7 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) -> bool {
                 Page::Series => series::draw(paint, scene),
                 Page::Asking => keyboard::draw(paint, scene),
                 Page::Settings => settings::draw(paint, scene),
+                Page::Servers => servers::draw(paint, scene),
             }
             scene.settle(paint, true);
             true

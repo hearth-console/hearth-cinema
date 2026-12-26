@@ -18,7 +18,9 @@ Item {
     // What the hints take at the bottom of an upright window.
     required property real footHeight
 
-    readonly property alias ready: info.ready
+    // Before, its picture does not fade in.
+    property bool seen: false
+    readonly property bool ready: info.ready && backdrop.ready
     // Only the page of an upright window scrolls.
     readonly property Flickable scroller: metrics.upright ? sheet : null
     readonly property bool inAlike: browser.part === Browse.Alike
@@ -110,6 +112,18 @@ Item {
     component Slide: NumberAnimation {
         duration: Tokens.durationSlow
         easing.type: Easing.OutCubic
+    }
+
+    Bleed {
+        Backdrop {
+            id: backdrop
+
+            anchors.fill: parent
+            address: root.title.backdrop ?? ""
+            metrics: root.metrics
+            page: root.scroller
+            seen: root.seen
+        }
     }
 
     // The page of an upright window scrolls; the focus moves that of another.

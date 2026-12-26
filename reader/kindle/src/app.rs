@@ -73,6 +73,7 @@ enum Listed {
     Series(Key),
     Reading,
     Contents,
+    Servers,
     Other,
 }
 
@@ -93,6 +94,7 @@ impl Listed {
                 Some(Over::Contents(_)) => Self::Contents,
                 _ => Self::Reading,
             },
+            Page::Servers => Self::Servers,
             Page::Asking | Page::Settings => Self::Other,
         }
     }
@@ -345,7 +347,7 @@ impl<D: Device> App<D> {
                         state.with_pictures(|reading| strip.leap(reading, down, screen));
                     });
                 }
-                Sign::Nudge(_) => {}
+                Sign::Nudge(_) | Sign::Start => {}
             }
         }
     }
@@ -552,6 +554,7 @@ impl<D: Device> App<D> {
             }
             Action::Notice => self.draw_in(Duration::ZERO),
             Action::Choose(row, column) => self.act(|state| state.choose(row, column)),
+            Action::Top(top) => self.act(|state| state.choose_top(top)),
             Action::Options(book) => self.act(|state| state.choose_long(book)),
             Action::Back => self.act(State::choose_back),
             Action::Quit => self.act(State::choose_quit),

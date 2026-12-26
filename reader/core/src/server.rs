@@ -9,11 +9,12 @@ pub mod opds;
 
 use std::fmt;
 use std::io;
-use std::path::Path;
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use hearth_kit::http::{self, ANSWER_WITHIN};
 use hearth_kit::notes::Notes;
+use hearth_kit::servers;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ureq::http::Response;
@@ -189,17 +190,21 @@ enum Secret {
     Jellyfin(hearth_kit::jellyfin::Account),
 }
 
-impl Account {
+impl servers::Account for Account {
     /// What belongs to this reader is kept under it, and not for another: two
     /// words, whatever the name holds.
-    pub fn reader(&self) -> String {
+    fn owner(&self) -> String {
         let name: String = byte_serialize(self.name.as_bytes()).collect();
         format!("{} {name}", self.address)
     }
 
+    fn kind(&self) -> &str {
+        self.kind.name()
+    }
+
     /// Where the server is, for the reader to see. The rest of the address of a
     /// catalogue may hold a key, when there is no name to open it.
-    pub fn site(&self) -> &str {
+    fn site(&self) -> &str {
         let rest = self.address.split_once("://").map_or("", |(_, rest)| rest);
         match rest.split_once('/') {
             Some((_, path)) if self.name.is_empty() => {
@@ -207,6 +212,10 @@ impl Account {
             }
             _ => &self.address,
         }
+    }
+
+    fn person(&self) -> &str {
+        &self.name
     }
 }
 
@@ -314,9 +323,30 @@ pub fn sign_in(found: &Found, name: &str, password: &str) -> Result<Account> {
     })
 }
 
+/// Where the readers of all the catalogues are in their books: these servers cannot
+/// be told.
+#[derive(Clone)]
+pub struct Places(Arc<Mutex<Notes<opds::Place>>>);
+
+impl Places {
+    /// They are kept in this file.
+    pub fn open(file: PathBuf) -> io::Result<Self> {
+        Ok(Self(Arc::new(Mutex::new(Notes::open(file)?))))
+    }
+
+    /// Forgets those of an account.
+    pub fn forget(&self, owner: &str) -> io::Result<()> {
+        self.lock().forget_all(&format!("{owner} "))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Notes<opds::Place>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// What the reader of this account can read. Where they are in each book is kept
-/// in the file `places` when the server cannot be told.
-pub fn open(account: &Account, shelf: ShelfId, places: &Path) -> io::Result<Arc<dyn Shelf>> {
+/// among the `places` when the server cannot be told.
+pub fn open(account: &Account, shelf: ShelfId, places: &Places) -> io::Result<Arc<dyn Shelf>> {
     let site = |key: &str| Site::new(&account.address, Some(key));
     Ok(match (account.kind, &account.key) {
         (Kind::Komga, Secret::Key(key)) => Arc::new(komga::Komga::new(site(key), key, shelf)),
@@ -325,8 +355,7 @@ pub fn open(account: &Account, shelf: ShelfId, places: &Path) -> io::Result<Arc<
             Arc::new(jellyfin::Jellyfin::new(account, shelf))
         }
         (Kind::Opds, Secret::Key(key)) => {
-            let places = Notes::open(places.to_owned())?;
-            let catalogue = opds::Opds::new(account, key, shelf, places);
+            let catalogue = opds::Opds::new(account, key, shelf, places.clone());
             Arc::new(catalogue.map_err(io::Error::other)?)
         }
         _ => return Err(io::ErrorKind::InvalidData.into()),

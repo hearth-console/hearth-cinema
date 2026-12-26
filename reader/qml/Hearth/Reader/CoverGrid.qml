@@ -38,7 +38,6 @@ GridView {
     model: ListModel {
         id: cells
     }
-    currentIndex: place
     highlightRangeMode: GridView.ApplyRange
     preferredHighlightBegin: metrics.space4
     preferredHighlightEnd: height - bottomMargin
@@ -63,14 +62,20 @@ GridView {
                 length: entries - cells.count
             }, () => ({})));
         // It refuses a place that it does not have yet.
-        currentIndex = Qt.binding(() => root.place);
+        seat();
+    }
+
+    // Under a finger the grid stays there: what it opens takes the focus where it
+    // was touched.
+    function seat() {
+        currentIndex = Touch.used ? place : Qt.binding(() => root.place);
     }
 
     // The grid goes to the focus only when it changes: this sends it there from
     // wherever it is.
     function follow() {
         currentIndex = -1;
-        currentIndex = Qt.binding(() => root.place);
+        seat();
     }
 
     function keep() {
@@ -94,6 +99,11 @@ GridView {
             show(place, leftAt);
             keep();
         }
+    }
+
+    // A finger sends the grid back to its start.
+    function rise() {
+        glide.rise();
     }
 
     // The window has turned: what was on the screen, or has the focus, still is.
@@ -122,7 +132,9 @@ GridView {
 
         // A finger may have left the focus out of sight.
         function onUsedChanged() {
-            if (!Touch.used)
+            if (Touch.used)
+                root.seat();
+            else
                 root.follow();
         }
     }

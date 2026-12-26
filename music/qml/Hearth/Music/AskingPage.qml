@@ -8,7 +8,9 @@ Item {
     id: root
 
     required property Music music
-    required property Metrics metrics
+    required property WindowMetrics metrics
+
+    readonly property bool leads: true
 
     readonly property var view: music.asking
 
@@ -68,6 +70,14 @@ Item {
         onCancelled: root.music.cancelTyping()
         onCaretRequested: position => root.music.placeCaret(position)
         onKeyTouched: (finger, phase, x, y) => root.music.touchKeyboard(finger, phase, x, y)
+    }
+
+    Hints {
+        music: root.music
+        metrics: root.metrics
+        hints: [
+            // The accents of a letter close first.
+            hint(HintBar.Back, root.music.textEntry.variants.length > 0 ? qsTr("Back") : qsTr("Cancel"))]
     }
 
     Connections {

@@ -58,7 +58,7 @@ bool Window::open()
         m_attention.start();
         stayAwake();
         const kit::Scene scene =
-            m_reader.page() == Reading::Page::Pages ? kit::Scene::Book : kit::Scene::Pages;
+            m_reader.isRead() ? kit::Scene::Book : kit::Scene::Pages;
         if (std::exchange(m_scene, scene) != scene) {
             kit::takeStage(*this, scene);
         }
@@ -71,7 +71,7 @@ bool Window::open()
 
 void Window::stayAwake()
 {
-    m_awake.keep(m_attention.isActive() && m_reader.page() == Reading::Page::Pages,
+    m_awake.keep(m_attention.isActive() && m_reader.isRead(),
                  QStringLiteral("Reading"));
 }
 

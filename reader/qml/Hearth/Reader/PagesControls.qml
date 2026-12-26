@@ -74,8 +74,13 @@ Appearing {
         metrics: root.metrics
         overPages: true
         titleWidth: root.width - 240 * root.metrics.unit
-        //: %1 is a series, and %2 one of its books.
-        title: root.view.book ? qsTr("%1 · %2").arg(root.view.book.series).arg(Words.book(root.view.book.name)) : ""
+        title: {
+            const book = root.view.book;
+            if (!book || Words.inSeries(book) === "")
+                return book?.series ?? "";
+            //: %1 is a series, and %2 one of its books.
+            return qsTr("%1 · %2").arg(book.series).arg(Words.book(book.name));
+        }
     }
 
     OverPages {

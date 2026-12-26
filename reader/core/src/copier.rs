@@ -1,4 +1,5 @@
-//! Copies the books that the reader wants on this device, one after the other.
+//! Copies the books of a server that the reader wants on this device, one after the
+//! other.
 
 use std::io;
 use std::sync::Arc;
@@ -11,7 +12,6 @@ use tracing::{debug, warn};
 use crate::copies::{Copies, Next};
 use crate::novel;
 use crate::shelf::{Cover, Error, Pages, Result, Shelf};
-use crate::shelves::Shelves;
 
 /// Told now and then while a book is copied, and each time that one is there, on
 /// the thread that copies; false once nobody listens.
@@ -51,7 +51,8 @@ impl From<Error> for Stop {
 }
 
 struct Work {
-    shelves: Arc<Shelves>,
+    server: Arc<dyn Shelf>,
+    copies: Arc<Copies>,
     tell: Tell,
     /// A book that was put off: what is there of its file is kept until it is
     /// copied. One is, for the room that it takes.
@@ -59,9 +60,10 @@ struct Work {
 }
 
 impl Copier {
-    pub fn start(shelves: Arc<Shelves>, tell: Tell) -> io::Result<Self> {
+    pub fn start(server: Arc<dyn Shelf>, copies: Arc<Copies>, tell: Tell) -> io::Result<Self> {
         let mut work = Work {
-            shelves,
+            server,
+            copies,
             tell,
             begun: None,
         };
@@ -72,7 +74,7 @@ impl Copier {
         Ok(Self(more))
     }
 
-    /// There are other books to copy, or another server.
+    /// There are other books to copy.
     pub fn wake(&self) {
         // The thread lasts as long as this.
         let _ = self.0.send(());
@@ -85,12 +87,13 @@ impl Work {
         // The server that does not give two books in a row gives none.
         let mut has_failed = false;
         let mut put_off = None;
-        while let Some((server, copies)) = self.shelves.copied() {
+        let (server, copies) = (Arc::clone(&self.server), Arc::clone(&self.copies));
+        loop {
             if let Some(book) = self.begun.take_if(|book| !copies.wants(book)) {
                 server.close(&book);
             }
             let Some(next) = copies.next() else {
-                break;
+                return true;
             };
             let Next { series, book, .. } = &next;
             if copies.is_full() || put_off.as_ref() == Some(book) {
@@ -137,7 +140,6 @@ impl Work {
                 return true;
             }
         }
-        true
     }
 
     fn copy(

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tempfile::NamedTempFile;
+use tracing::warn;
 
 /// Where an application keeps what must last. `None` without a home.
 pub fn state(application: &str) -> Option<PathBuf> {
@@ -49,6 +50,41 @@ pub fn read<T: DeserializeOwned>(file: &Path) -> io::Result<Option<T>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
+}
+
+/// The same; a damaged file is set aside, and holds nothing.
+pub fn read_undamaged<T: DeserializeOwned>(file: &Path) -> io::Result<Option<T>> {
+    match read(file) {
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
+            ) =>
+        {
+            let aside = aside(file);
+            warn!(%error, ?aside, "what was kept cannot be read");
+            fs::rename(file, aside)?;
+            Ok(None)
+        }
+        read => read,
+    }
+}
+
+/// Removes a file, and what was set aside of it.
+pub fn discard(file: &Path) -> io::Result<()> {
+    remove(file).and(remove(&aside(file)))
+}
+
+pub(crate) fn remove(file: &Path) -> io::Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        removed => removed,
+    }
+}
+
+/// Where a damaged file goes.
+pub(crate) fn aside(file: &Path) -> PathBuf {
+    file.with_extension("damaged")
 }
 
 pub fn keep(file: &Path, content: &impl Serialize) -> io::Result<()> {

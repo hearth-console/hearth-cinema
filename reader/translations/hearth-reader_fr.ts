@@ -21,10 +21,6 @@
         <translation>Le certificat de ce serveur n’est pas fiable.</translation>
     </message>
     <message>
-        <source>There is no comic server at this address.</source>
-        <translation>Il n’y a pas de serveur de BD à cette adresse.</translation>
-    </message>
-    <message>
         <source>This server is too old. Its owner can update it.</source>
         <translation>Ce serveur est trop ancien. Son propriétaire peut le mettre à jour.</translation>
     </message>
@@ -68,6 +64,14 @@
     <message>
         <source>Komga, Kavita, Jellyfin or an OPDS catalogue, such as 192.168.1.5 or comics.example.org</source>
         <translation>Komga, Kavita, Jellyfin ou un catalogue OPDS, par exemple 192.168.1.5 ou comics.example.org</translation>
+    </message>
+    <message>
+        <source>What do you want to call this server?</source>
+        <translation>Comment voulez-vous appeler ce serveur&#xa0;?</translation>
+    </message>
+    <message>
+        <source>There is no server of comics or novels at this address.</source>
+        <translation>Il n’y a pas de serveur de BD ou de romans à cette adresse.</translation>
     </message>
 </context>
 <context>
@@ -133,10 +137,6 @@
         <translation>Reprendre</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Quitter</translation>
-    </message>
-    <message>
         <source>See all</source>
         <extracomment>The last card of a row, which opens all the others.</extracomment>
         <translation>Tout voir</translation>
@@ -155,15 +155,6 @@
         <extracomment>The last comics of a library of the server. %1 is its name.</extracomment>
         <translation>Ajoutées récemment&#xa0;: %1</translation>
     </message>
-    <message>
-        <source>Menu</source>
-        <extracomment>Goes to the menu of the home screen.</extracomment>
-        <translation>Menu</translation>
-    </message>
-    <message>
-        <source>Choose</source>
-        <translation>Choisir</translation>
-    </message>
 </context>
 <context>
     <name>Main</name>
@@ -178,10 +169,6 @@
     <message>
         <source>Quit</source>
         <translation>Quitter</translation>
-    </message>
-    <message>
-        <source>Sign out of your server?</source>
-        <translation>Se déconnecter de votre serveur&#xa0;?</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -317,6 +304,29 @@
         <extracomment>%1 is a place in a book: &quot;Page 12&quot;.</extracomment>
         <translation>%1, sur un autre appareil</translation>
     </message>
+    <message>
+        <source>Rename</source>
+        <extracomment>Gives a server another name.</extracomment>
+        <translation>Renommer</translation>
+    </message>
+    <message>
+        <source>Sign in again</source>
+        <translation>Se reconnecter</translation>
+    </message>
+    <message>
+        <source>Change account</source>
+        <translation>Changer de compte</translation>
+    </message>
+    <message>
+        <source>Sign out of “%1”?</source>
+        <extracomment>%1 is the name of a server.</extracomment>
+        <translation>Se déconnecter de «&#xa0;%1&#xa0;»&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Change the account of “%1”?</source>
+        <extracomment>%1 is the name of a server.</extracomment>
+        <translation>Changer le compte de «&#xa0;%1&#xa0;»&#xa0;?</translation>
+    </message>
 </context>
 <context>
     <name>NoticeRow</name>
@@ -343,6 +353,38 @@
     <message>
         <source>Plug in a USB drive with your comics, or link your Komga, Kavita, Jellyfin or OPDS server.</source>
         <translation>Branchez une clé USB avec vos BD, ou reliez votre serveur Komga, Kavita, Jellyfin ou OPDS.</translation>
+    </message>
+</context>
+<context>
+    <name>Pages</name>
+    <message>
+        <source>Menu</source>
+        <extracomment>Goes to the menu.</extracomment>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Accueil</translation>
+    </message>
+    <message>
+        <source>Turn off</source>
+        <translation>Désactiver</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Activer</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Choisir</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
     </message>
 </context>
 <context>
@@ -443,19 +485,25 @@
     </message>
 </context>
 <context>
+    <name>ServersPage</name>
+    <message>
+        <source>Servers</source>
+        <translation>Serveurs</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Choisir</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPage</name>
     <message>
         <source>Settings</source>
         <translation>Paramètres</translation>
-    </message>
-    <message>
-        <source>Comic server</source>
-        <translation>Serveur de BD</translation>
-    </message>
-    <message>
-        <source>Signed in as %1, at %2.</source>
-        <extracomment>%1 is an account, and %2 the address of a server.</extracomment>
-        <translation>Connecté en tant que %1, à %2.</translation>
     </message>
     <message>
         <source>Link</source>
@@ -469,31 +517,6 @@
     <message>
         <source>When the screen is wide enough. Each series can be read otherwise: open the options while you read.</source>
         <translation>Quand l’écran est assez large. Chaque série peut se lire autrement&#xa0;: ouvrez les options pendant la lecture.</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>Retour</translation>
-    </message>
-    <message>
-        <source>Linked to %1.</source>
-        <extracomment>%1 is the address of a server.</extracomment>
-        <translation>Relié à %1.</translation>
-    </message>
-    <message>
-        <source>Choose</source>
-        <translation>Choisir</translation>
-    </message>
-    <message>
-        <source>Turn off</source>
-        <translation>Désactiver</translation>
-    </message>
-    <message>
-        <source>Turn on</source>
-        <translation>Activer</translation>
-    </message>
-    <message>
-        <source>Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere.</source>
-        <translation>Komga, Kavita, Jellyfin ou OPDS, sur un ordinateur chez vous ou ailleurs.</translation>
     </message>
     <message>
         <source>USB drives</source>
@@ -517,6 +540,15 @@
         <source>Updates</source>
         <extracomment>The newer versions of the application.</extracomment>
         <translation>Mises à jour</translation>
+    </message>
+    <message>
+        <source>Servers</source>
+        <extracomment>Those that have the comics and the novels of the reader.</extracomment>
+        <translation>Serveurs</translation>
+    </message>
+    <message>
+        <source>Komga, Kavita, Jellyfin or OPDS, on a computer of your home or elsewhere. Several can be linked.</source>
+        <translation>Komga, Kavita, Jellyfin ou OPDS, sur un ordinateur chez vous ou ailleurs. Vous pouvez en relier plusieurs.</translation>
     </message>
 </context>
 <context>
@@ -725,6 +757,16 @@
         <source>Page %1 of %2</source>
         <extracomment>%1 is a page of a book, and %2 how many pages it has.</extracomment>
         <translation>Page %1 sur %2</translation>
+    </message>
+    <message>
+        <source>The “%1” server isn&apos;t answering.</source>
+        <extracomment>%1 is the name of a server.</extracomment>
+        <translation>Le serveur «&#xa0;%1&#xa0;» ne répond pas.</translation>
+    </message>
+    <message>
+        <source>The “%1” server asks you to sign in again.</source>
+        <extracomment>%1 is the name of a server.</extracomment>
+        <translation>Le serveur «&#xa0;%1&#xa0;» vous demande de vous reconnecter.</translation>
     </message>
 </context>
 </TS>

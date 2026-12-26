@@ -1458,6 +1458,7 @@ dependencies = [
  "fast_image_resize",
  "hearth-design",
  "hearth-ink",
+ "hearth-kit",
  "hearth-reader-core",
  "image",
  "jiff",

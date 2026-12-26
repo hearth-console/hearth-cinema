@@ -22,7 +22,7 @@ It is made for [Hearth](https://github.com/hearth-console/hearth), a console sys
 ## What it does
 
 - **Plug in a drive and read.** Series and volumes are recognised from their file names, with no server or network.
-- **Your whole server.** Every library of a Komga or Kavita server is there, and those of books of a Jellyfin server, and your page follows you between your devices. An OPDS catalogue cannot be told your page, which stays on this one.
+- **All your servers together.** Link several, and their libraries, their search and what you are reading are in one place. Every library of a Komga or Kavita server is there, and those of books of a Jellyfin server, and your page follows you between your devices. An OPDS catalogue cannot be told your page, which stays on this one.
 - **On a train too.** Download a series or a book of a server, read it without a connection, and the server learns your page when it is back.
 - **Each kind as it is meant to be read.** One page or two side by side, from left to right or from right to left, or one long strip. It is chosen for you where the book tells, and remembered for each series.
 - **Close enough to read.** Enlarge a page with the triggers, and the next button goes from one part of it to the next.

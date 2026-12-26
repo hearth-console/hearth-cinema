@@ -36,6 +36,8 @@ The same action or state has the same words in every application, and those of H
 | Link a … server | Relier un serveur de … | The first time |
 | Sign in, Sign out | Se connecter, Se déconnecter | An account |
 | Change account | Changer de compte | |
+| Sign in again | Se reconnecter | An account that the server does not accept any more |
+| Rename | Renommer | A server, by the name it is shown with |
 | Try again | Réessayer | After a failure |
 | Update, Later | Mettre à jour, Plus tard | A newer version of the application |
 | Not now, Allow | Pas maintenant, Autoriser | A permission |
@@ -73,7 +75,10 @@ The same action or state has the same words in every application, and those of H
 | Not allowed by your server | Refusé par votre serveur | A download |
 | No longer available | Plus disponible | |
 | Paused | En pause | |
-| The … server isn't answering. | Le serveur de … ne répond pas. | |
+| The … server isn't answering. | Le serveur de … ne répond pas. | The only one |
+| The “…” server isn't answering. | Le serveur « … » ne répond pas. | One of several, by its name |
+| Connecting…, Connected, Not answering, Sign in again, In trouble | Connexion…, Connecté, Ne répond pas, Se reconnecter, En difficulté | How a server of the list stands |
+| Servers | Serveurs | The list of those that are linked |
 | The certificate of this server cannot be trusted. | Le certificat de ce serveur n’est pas fiable. | |
 | The name or the password is wrong. | Le nom ou le mot de passe est incorrect. | |
 | Something went wrong on the server. Try again. | Le serveur a rencontré un problème. Réessayez. | |

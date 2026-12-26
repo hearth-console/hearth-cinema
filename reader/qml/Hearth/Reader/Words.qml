@@ -20,6 +20,12 @@ QtObject {
         return name ? numbered(name) || name.title : "";
     }
 
+    // The same beside the name of the series, which a book that is alone in it has too.
+    function inSeries(book: var): string {
+        const name = shortly(book.name);
+        return name === book.series ? "" : name;
+    }
+
     // What a button that opens this book says.
     function toRead(book: var): string {
         if (!book)
@@ -87,12 +93,15 @@ QtObject {
         return qsTr("On the USB drive");
     }
 
-    function trouble(name: string): string {
+    // What is wrong with a server, whose name is only told among several.
+    function trouble(name: string, server = ""): string {
         switch (name) {
         case "unreachable":
-            return qsTr("The comic server isn't answering.");
+            //: %1 is the name of a server.
+            return server ? qsTr("The “%1” server isn't answering.").arg(server) : qsTr("The comic server isn't answering.");
         case "refused":
-            return qsTr("The comic server asks you to sign in again.");
+            //: %1 is the name of a server.
+            return server ? qsTr("The “%1” server asks you to sign in again.").arg(server) : qsTr("The comic server asks you to sign in again.");
         case "failed":
             return qsTr("Something went wrong with your comics.");
         default:

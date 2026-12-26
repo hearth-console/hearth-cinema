@@ -262,7 +262,8 @@ pub fn place_in(book: &Book, words: &Words) -> Option<String> {
 /// A cover and what is under it.
 pub enum Card<'a> {
     Book(&'a Book),
-    Series(&'a Series),
+    /// With what is told of it.
+    Series(&'a Series, String),
     /// Opens all the others.
     More,
 }
@@ -308,11 +309,11 @@ pub fn card(
             }
             (&book.series_title, words.volume(&book.name))
         }
-        Card::Series(series) => {
+        Card::Series(series, detail) => {
             let cover = Cover::Series(series.key.id.clone());
             let seen = cover_of(scene, &series.key, cover, place);
             paint.cover(place, &seen);
-            (&series.title, String::new())
+            (&series.title, detail.clone())
         }
     };
     let has_detail = !detail.is_empty() && detail != *title;
@@ -333,32 +334,59 @@ pub fn card(
 
 /// What is wrong, and what the reader can do about it.
 pub struct Trouble {
-    pub title: &'static str,
+    pub title: String,
     pub detail: &'static str,
     pub answer: &'static str,
 }
 
-pub fn trouble(notice: Notice, words: &Words) -> Trouble {
+/// Of the `server` of this name, when there are several.
+pub fn trouble(notice: Notice, server: Option<&str>, words: &Words) -> Trouble {
     match notice {
-        Notice::Link => Trouble {
-            title: words.nothing_to_read,
-            detail: words.how_to_start,
-            answer: words.link_server,
-        },
         Notice::Unreachable => Trouble {
-            title: words.unreachable,
+            title: server.map_or(words.unreachable.to_owned(), |it| {
+                words.unreachable_named(it)
+            }),
             detail: words.check_server,
             answer: words.try_again,
         },
         Notice::SignInAgain => Trouble {
-            title: words.sign_in_again,
+            title: server.map_or(words.sign_in_again.to_owned(), |it| {
+                words.sign_in_again_to(it)
+            }),
             detail: "",
             answer: words.sign_in,
         },
         Notice::Failed => Trouble {
-            title: words.went_wrong,
+            title: words.went_wrong.to_owned(),
             detail: "",
             answer: words.try_again,
         },
     }
+}
+
+/// Something that can be chosen between two rules, with what is told of it.
+/// Returns where it ends.
+pub fn entry(
+    paint: &mut Painter<'_, Action>,
+    top: i32,
+    (title, detail): (&str, &str),
+    (answer, action): (&str, Action),
+) -> i32 {
+    let side = paint.px(SIDE);
+    let width = paint.canvas.bounds().width - 2 * side;
+    paint.rule(Rect::new(side, top, width, 0));
+    let pill = label(answer, false);
+    let right = side + width - paint.pill_width(pill);
+    let line = paint.look(Size::Body, BLACK).line;
+    let text = right - paint.px(36) - side;
+    let place = Rect::new(side, top + paint.px(32), text, line);
+    paint.line(title, Size::Body, BLACK, place, Align::Left);
+    let caption = paint.look(Size::Caption, FADED).line;
+    let place = Rect::new(side, place.bottom() + paint.px(4), text, 3 * caption);
+    let used = paint.text(detail, Size::Caption, FADED, place);
+    let bottom = place.y + used + paint.px(32);
+    let middle = (top + bottom - paint.px(BUTTON)) / 2;
+    paint.pill((right, middle), pill, action);
+    paint.rule(Rect::new(side, bottom, width, 0));
+    bottom
 }

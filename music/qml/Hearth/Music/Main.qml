@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Hearth.Design
 import Hearth.Kit
@@ -14,30 +16,10 @@ Item {
         viewWidth: root.width - SafeArea.left - SafeArea.right
         viewHeight: root.height - SafeArea.top - SafeArea.bottom
     }
-    // What plays is laid out for 16:9 when it lies down: a window that is higher, as
-    // that of a tablet, leaves some room over it and under it.
-    readonly property WindowMetrics playerMetrics: WindowMetrics {
-        viewWidth: root.metrics.viewWidth
-        viewHeight: root.upright ? root.metrics.viewHeight : Math.min(root.metrics.viewHeight, viewWidth * 9 / 16)
-    }
-    // What stands at the bottom of an upright window, one over the other.
-    readonly property real menuHeight: onMenu ? menu.footHeight : 0
-    readonly property real barHeight: menuHeight + (bar.wanted ? bar.height + metrics.space3 : 0)
-    // What a page leaves at its bottom.
-    readonly property real footHeight: {
-        if (!metrics.upright)
-            return 110 * metrics.unit;
-        return barHeight + (Touch.used ? 0 : 100 * metrics.unit) + metrics.space5;
-    }
     readonly property bool upright: metrics.upright
     readonly property var browse: music.browse
-    // The page of the menu is seen, or what tells that there is nothing to play.
-    readonly property bool onMenu: !music.onPlayer && !music.typing && browse.leaf === Browse.Nothing
-    // All that can bring some music has answered.
-    readonly property bool settled: music.ready && !music.awaitingServer
     // Something stands over the pages.
     readonly property bool covered: music.question !== Playing.Nothing || options.shown || Updates.open
-    readonly property bool onSection: onMenu && browse.pages > 0
 
     // The keys stand for the buttons of a controller.
     function button(key: int): int {
@@ -113,20 +95,6 @@ Item {
         onTriggered: root.music.tick()
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Tokens.bgBase
-    }
-
-    Backdrop {
-        anchors.fill: parent
-        cover: root.music.song.cover ?? ""
-        visible: opacity > 0
-        opacity: root.music.onPlayer ? 1 : 0
-
-        CrossFade on opacity {}
-    }
-
     Item {
         anchors.fill: parent
         enabled: !root.covered
@@ -136,166 +104,120 @@ Item {
             metrics: root.metrics
         }
 
-        Scene {
-            id: home
+        // What there is to play, and the song that plays or a question of the server
+        // over all of it.
+        Navigation {
+            anchors.fill: parent
+            anchors.leftMargin: SafeArea.left
+            anchors.topMargin: SafeArea.top
+            anchors.rightMargin: SafeArea.right
+            anchors.bottomMargin: SafeArea.bottom
+            metrics: root.metrics
+            above: root.music.typing ? "asking" : root.music.onPlayer ? "player" : ""
+            kinds: ({
+                    asking: asking,
+                    player: player
+                })
+            onBackChosen: root.music.goBack()
 
-            shown: root.onSection && root.browse.section === Browse.Home
-            sourceComponent: HomePage {
-                kept: home.kept
-                footHeight: root.footHeight
+            Pages {
+                id: pages
+
+                anchors.fill: parent
                 music: root.music
                 metrics: root.metrics
+                barHeight: bar.wanted ? bar.height + root.metrics.space3 : 0
             }
-        }
 
-        Scene {
-            id: albums
+            // The pages leave under it, down to the menu of an upright window or to the
+            // edge, and the hints are read over it.
+            Rectangle {
+                readonly property real under: pages.menuHeight > 0 ? 0 : SafeArea.bottom
 
-            shown: root.onSection && root.browse.section === Browse.Albums
-            sourceComponent: AlbumsPage {
-                kept: albums.kept
-                footHeight: root.footHeight
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: pages.menuHeight - under
+                x: -SafeArea.left
+                width: parent.width + SafeArea.left + SafeArea.right
+                height: (root.upright ? pages.footOver(0) : 140 * root.metrics.unit) + under
+                // A finger sees what goes by up to the edge of an upright window.
+                visible: !(root.upright && Touch.used)
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: Qt.alpha(Tokens.bgBase, 0)
+                    }
+                    GradientStop {
+                        position: 0.3
+                        color: Tokens.bgBase
+                    }
+                }
+            }
+
+            // At the bottom, over the menu of an upright window.
+            Item {
+                id: foot
+
+                x: root.metrics.marginX
+                width: parent.width - 2 * x
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: pages.menuHeight + (root.upright ? root.metrics.space3 : root.metrics.space4)
+
+                Behavior on anchors.bottomMargin {
+                    NumberAnimation {
+                        duration: Tokens.durationSlow
+                        easing.type: Tokens.easingMove
+                    }
+                }
+
+                PlayingBar {
+                    id: bar
+
+                    readonly property bool wanted: root.music.song.title !== undefined
+
+                    anchors.bottom: parent.bottom
+                    // Not as it leaves.
+                    enabled: wanted
+                    music: root.music
+                    metrics: root.metrics
+                    visible: opacity > 0
+                    // The hints of a question are there in an upright window.
+                    opacity: wanted && !(root.upright && (root.music.question !== Playing.Nothing || Updates.open)) ? 1 : 0
+
+                    CrossFade on opacity {}
+                }
+
+                Notice {
+                    anchors.bottom: parent.bottom
+                    music: root.music
+                    metrics: root.metrics
+                }
+            }
+
+            BrowseHints {
+                anchors.bottomMargin: root.metrics.marginBottom + (root.upright ? pages.menuHeight + pages.barHeight : 0)
                 music: root.music
                 metrics: root.metrics
-            }
-        }
-
-        Scene {
-            id: artists
-
-            shown: root.onSection && root.browse.section === Browse.Artists
-            sourceComponent: ArtistsPage {
-                kept: artists.kept
-                footHeight: root.footHeight
-                music: root.music
-                metrics: root.metrics
-            }
-        }
-
-        Scene {
-            id: playlists
-
-            shown: root.onSection && root.browse.section === Browse.Playlists
-            sourceComponent: PlaylistsPage {
-                kept: playlists.kept
-                footHeight: root.footHeight
-                music: root.music
-                metrics: root.metrics
-            }
-        }
-
-        Scene {
-            id: finding
-
-            shown: root.onSection && root.browse.section === Browse.Search
-            sourceComponent: SearchPage {
-                kept: finding.kept
-                footHeight: root.footHeight
-                music: root.music
-                metrics: root.metrics
-            }
-        }
-
-        Scene {
-            shown: !root.music.onPlayer && !root.music.typing && root.browse.leaf === Browse.Settings
-            sourceComponent: SettingsPage {
-                music: root.music
-                metrics: root.metrics
-            }
-        }
-
-        Scene {
-            id: ofArtist
-
-            shown: !root.music.onPlayer && root.browse.leaf === Browse.Artist
-            onTop: true
-            about: root.browse.artist ?? -1
-            sourceComponent: AlbumsPage {
-                kept: ofArtist.kept
-                footHeight: root.footHeight
-                music: root.music
-                metrics: root.metrics
-                artist: root.browse.artist ?? -1
-            }
-        }
-
-        Scene {
-            id: ofAlbum
-
-            shown: !root.music.onPlayer && root.browse.leaf === Browse.Album
-            onTop: true
-            about: root.browse.album ?? -1
-            sourceComponent: AlbumPage {
-                kept: ofAlbum.kept
-                footHeight: root.footHeight
-                music: root.music
-                metrics: root.metrics
-            }
-        }
-
-        Scene {
-            id: ofPlaylist
-
-            shown: !root.music.onPlayer && root.browse.leaf === Browse.Playlist
-            onTop: true
-            about: root.browse.playlist ?? -1
-            sourceComponent: PlaylistPage {
-                kept: ofPlaylist.kept
-                footHeight: root.footHeight
-                music: root.music
-                metrics: root.metrics
-            }
-        }
-
-        Scene {
-            shown: root.music.onPlayer && root.music.face === Playing.Cover
-            metrics: root.playerMetrics
-            sourceComponent: CoverFace {
-                music: root.music
-                metrics: root.playerMetrics
-            }
-        }
-
-        Scene {
-            shown: root.music.onPlayer && root.music.face === Playing.Words
-            metrics: root.playerMetrics
-            sourceComponent: WordsFace {
-                music: root.music
-                metrics: root.playerMetrics
-            }
-        }
-
-        Scene {
-            shown: root.music.onPlayer && root.music.face === Playing.Queue
-            metrics: root.playerMetrics
-            sourceComponent: QueueFace {
-                music: root.music
-                metrics: root.playerMetrics
             }
         }
     }
 
-    // What there is to play leaves under it, and the hints are read over it.
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: root.upright ? root.footHeight + SafeArea.bottom : 140 * root.metrics.unit
-        visible: opacity > 0
-        // A finger sees what goes by up to the edge of an upright window.
-        opacity: root.music.onPlayer || root.upright && Touch.used ? 0 : 1
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Qt.alpha(Tokens.bgBase, 0)
-            }
-            GradientStop {
-                position: 0.3
-                color: Tokens.bgBase
-            }
-        }
+    Component {
+        id: asking
 
-        CrossFade on opacity {}
+        AskingPage {
+            music: root.music
+            metrics: root.metrics
+        }
+    }
+
+    Component {
+        id: player
+
+        PlayerPage {
+            music: root.music
+            metrics: root.metrics
+        }
     }
 
     // Off the bars of the system.
@@ -305,158 +227,6 @@ Item {
         anchors.topMargin: SafeArea.top
         anchors.rightMargin: SafeArea.right
         anchors.bottomMargin: SafeArea.bottom
-    }
-
-    Inset {
-        HomeMenu {
-            id: menu
-
-            // The page that it is over.
-            readonly property Scene page: [home, albums, artists, playlists].find(page => page.shown) ?? null
-
-            metrics: root.metrics
-            music: root.music
-            upright: root.upright
-            scrolled: page?.item?.scrolled ?? 0
-            visible: opacity > 0
-            opacity: root.onMenu ? 1 : 0
-
-            CrossFade on opacity {}
-        }
-
-        PlayingBar {
-            id: bar
-
-            // Not as it leaves.
-            enabled: wanted
-
-            readonly property bool wanted: !root.music.onPlayer && !root.music.typing && root.music.song.title !== undefined
-
-            x: root.metrics.marginX
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: root.menuHeight + (root.upright ? root.metrics.space3 : root.metrics.space4)
-            music: root.music
-            metrics: root.metrics
-            visible: opacity > 0
-            // The hints of a question are there in an upright window.
-            opacity: wanted && !(root.upright && (root.music.question !== Playing.Nothing || Updates.open)) ? 1 : 0
-
-            CrossFade on opacity {}
-        }
-
-        Notice {
-            x: root.metrics.marginX
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: root.menuHeight + (root.upright ? root.metrics.space3 : root.metrics.space4)
-            music: root.music
-            metrics: root.metrics
-        }
-    }
-
-    Scene {
-        shown: root.music.typing
-        sourceComponent: AskingPage {
-            music: root.music
-            metrics: root.metrics
-        }
-    }
-
-    // Where the pages are, in the middle of a window wider than 16:9.
-    component Middle: Item {
-        property WindowMetrics metrics: root.metrics
-
-        x: SafeArea.left + (metrics.viewWidth - width) / 2
-        y: SafeArea.top + (root.metrics.viewHeight - height) / 2
-        width: Math.min(metrics.viewWidth, height * 16 / 9)
-        height: metrics.viewHeight
-    }
-
-    // What fills the window, there as long as it is seen. It leaves faster than it
-    // comes, and as a still picture: what it was bound to is already about the next
-    // one.
-    component Scene: Item {
-        id: scene
-
-        required property bool shown
-        // It stands over a page of the menu: once closed, another one takes its place.
-        property bool onTop: false
-        // Which album, artist or playlist it shows, or -1.
-        property int about: -1
-        // How far down a finger left it, or -1.
-        property real kept: -1
-        property alias sourceComponent: loader.sourceComponent
-        property alias item: loader.item
-        property alias metrics: middle.metrics
-
-        function follow() {
-            fade.to = shown ? 1 : 0;
-            fade.duration = shown ? Tokens.durationSlow : Tokens.durationFast;
-            fade.easing.type = shown ? Tokens.easingMove : Tokens.easingExit;
-            fade.restart();
-        }
-
-        onAboutChanged: kept = -1
-        onShownChanged: {
-            if (!Touch.used || !shown && onTop && !root.music.onPlayer)
-                kept = -1;
-            else if (!shown)
-                kept = item?.scrolled ?? -1;
-            follow();
-        }
-        Component.onCompleted: {
-            if (shown)
-                follow();
-        }
-
-        anchors.fill: parent
-        opacity: 0
-        visible: opacity > 0
-        layer.enabled: true
-        layer.live: shown
-
-        Middle {
-            id: middle
-
-            Loader {
-                id: loader
-
-                anchors.fill: parent
-                active: scene.shown || scene.opacity > 0
-            }
-        }
-
-        NumberAnimation {
-            id: fade
-
-            target: scene
-            property: "opacity"
-        }
-    }
-
-    Inset {
-        Waiting {
-            anchors.centerIn: parent
-            metrics: root.metrics
-            expected: root.onMenu && !root.onSection && !root.settled
-        }
-
-        NoMusic {
-            anchors.centerIn: parent
-            width: parent.width - 2 * root.metrics.marginX
-            visible: root.onMenu && !root.onSection && root.settled
-            music: root.music
-            metrics: root.metrics
-        }
-    }
-
-    Middle {
-        BackButton {
-            implicitHeight: (root.upright || disc ? 88 : 60) * root.metrics.unit
-            metrics: root.metrics
-            wanted: !root.music.typing && (root.music.onPlayer || root.browse.leaf !== Browse.Nothing)
-            overPicture: root.music.onPlayer
-            onChosen: root.music.goBack()
-        }
     }
 
     OptionsPanel {
@@ -491,13 +261,6 @@ Item {
     }
 
     Inset {
-        Hints {
-            visible: !Touch.used && !root.covered
-            footHeight: root.upright ? root.barHeight : 0
-            music: root.music
-            metrics: root.metrics
-        }
-
         Question {
             about: Playing.Quitting
             title: qsTr("Quit Hearth Music?")
@@ -541,7 +304,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: root.metrics.marginX
             y: 146 * root.metrics.unit
-            atHome: root.onMenu && root.browse.section === Browse.Home && !root.covered
+            atHome: !root.music.onPlayer && !root.music.typing && pages.onMenu && root.browse.section === Browse.Home && !root.covered
             metrics: root.metrics
         }
     }

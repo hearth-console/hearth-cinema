@@ -34,9 +34,9 @@ Column {
         maximumLineCount: root.metrics.upright ? 2 : 1
         text: {
             const about = root.featured;
-            const book = about.name ? Words.shortly(about.name) : "";
+            const book = Words.inSeries(about);
             //: How many books a series has.
-            const books = !book && about.books ? qsTr("%n book(s)", "", about.books) : "";
+            const books = !about.name && about.books ? qsTr("%n book(s)", "", about.books) : "";
             const genres = (about.genres ?? []).slice(0, 3).join(", ");
             const authors = (about.authors ?? []).slice(0, 2).join(", ");
             return [book || books, Words.place(about), genres, authors].filter(Boolean).join(" · ");

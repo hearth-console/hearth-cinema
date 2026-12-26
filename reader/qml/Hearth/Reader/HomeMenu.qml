@@ -10,19 +10,18 @@ Menu {
     id: root
 
     required property Reader reader
-    required property bool focused
+    // A dialog has the focus.
+    required property bool covered
 
-    readonly property var view: reader.home
-
-    // A finger is back from the rows to the first of them.
-    signal risen
+    readonly property var view: reader.menu
 
     component Entry: MenuEntry {
         required property int place
 
         metrics: root.metrics
-        focused: root.focused && root.view.top === place
-        onChosen: root.reader.choose(0, place)
+        focused: !root.covered && !Touch.used && root.view.focus === place
+        current: root.view.current === place
+        onChosen: root.reader.chooseTop(place)
     }
     component SearchEntry: Entry {
         place: 1
@@ -50,21 +49,19 @@ Menu {
     Entry {
         place: 2
         stacked: root.upright
-        current: true
         width: root.upright ? Math.max(root.entryWidth, implicitWidth) : implicitWidth
         icon: "house"
         text: qsTr("Home")
-        onChosen: root.risen()
     }
 
     Repeater {
         // All but the settings, the search and the home before them.
-        model: root.view.tops - 3
+        model: root.view.count - 3
 
         Entry {
             required property int index
 
-            readonly property var category: root.view, root.reader.homeTopAt(place)
+            readonly property var category: root.reader.homeEdition, root.reader.homeTopAt(place)
 
             place: index + 3
             //: All the comics of a drive that is plugged in.

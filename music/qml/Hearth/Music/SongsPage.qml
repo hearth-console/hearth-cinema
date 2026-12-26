@@ -14,9 +14,8 @@ Item {
     required property WindowMetrics metrics
     // What stands over the page at the bottom.
     required property real footHeight
-    // How far down a finger left it, or -1 to open it on what has the focus.
-    required property real kept
-    readonly property real scrolled: songs.contentY - songs.originY
+    readonly property Flickable scroller: songs
+    readonly property bool behind: true
     // How far down it stays while its songs and what tells about them come, or -1 when
     // it goes by itself.
     property real held: -1
@@ -121,10 +120,10 @@ Item {
         }
     }
 
-    // It opens where it was left, and does not go there.
+    // It opens on what has the focus, and does not go there.
     Component.onCompleted: {
         rise.stop();
-        held = kept >= 0 ? kept : atTop ? 0 : -1;
+        held = atTop ? 0 : -1;
         if (held < 0)
             songs.positionViewAtIndex(songs.place, ListView.Center);
     }
@@ -238,10 +237,5 @@ Item {
                 onChosen: index => root.music.touch(root.actions[index].touched, 0, 0)
             }
         }
-    }
-
-    TopShade {
-        metrics: root.metrics
-        scrolled: root.scrolled
     }
 }

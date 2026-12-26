@@ -3,11 +3,11 @@
 use hearth_ink::canvas::{BLACK, Rect};
 use hearth_ink::text::Align;
 use hearth_reader_core::shelf::{Book, CategoryKind, Cover};
-use hearth_reader_core::state::{DRIVES, Notice, Row, Top};
+use hearth_reader_core::state::{DRIVES, Row, Top};
 
 use super::Scene;
 use super::parts::{
-    COLUMNS, Card, card, card_place, cover_of, foot, label, pages, place_in, read, trouble,
+    COLUMNS, Card, Trouble, card, card_place, cover_of, foot, label, pages, place_in, read, trouble,
 };
 use crate::action::Action;
 use crate::paint::{BUTTON, FADED, Painter, Pill, SIDE, Size};
@@ -33,12 +33,10 @@ pub fn draw(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>) {
     navigation(paint, scene);
     let state = scene.state;
     let rows = &state.home.rows;
-    if let Some((row, notice)) = rows.iter().enumerate().find_map(|(at, row)| match row {
-        Row::Notice(notice) => Some((at, *notice)),
-        _ => None,
-    }) && rows.len() == 1
+    if let [row] = &**rows
+        && let Some(trouble) = told(scene, row)
     {
-        return tell(paint, scene, paint.px(560), (row, notice));
+        return tell(paint, paint.px(560), &trouble, Action::Choose(0, 0));
     }
     let last = match rows.first() {
         Some(Row::Started(books)) => books.first(),
@@ -86,7 +84,7 @@ fn navigation(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
             ..Pill::default()
         };
         right -= paint.px(BUTTON);
-        paint.pill((right, top), pill, Action::Choose(0, column));
+        paint.pill((right, top), pill, Action::Top(column));
         right -= gap;
     }
     let mut left = paint
@@ -95,16 +93,16 @@ fn navigation(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
         + gap;
     for (column, one) in tops() {
         let name = match one {
-            Top::Category(_, Some(category)) => &category.name,
-            Top::Category(_, None) => words.on_kindle,
+            Top::Category(shelf, Some(category)) => scene.state.category_name(*shelf, category),
+            Top::Category(_, None) => words.on_kindle.to_owned(),
             _ => continue,
         };
-        let pill = label(name, false);
+        let pill = label(&name, false);
         // Those that have no room have a row of their own.
         if left + paint.pill_width(pill) > right {
             continue;
         }
-        let rect = paint.pill((left, top), pill, Action::Choose(0, column));
+        let rect = paint.pill((left, top), pill, Action::Top(column));
         left = rect.right() + gap;
     }
 }
@@ -112,10 +110,6 @@ fn navigation(paint: &mut Painter<'_, Action>, scene: &Scene<'_>) {
 /// The rows, cut to the width of the screen.
 fn strips(scene: &Scene<'_>, has_last: bool) -> Vec<Part> {
     let words = scene.words;
-    let is_new = scene
-        .state
-        .server()
-        .is_some_and(|it| it.kind.tells_what_is_new());
     let mut strips = Vec::new();
     for (at, row) in scene.state.home.rows.iter().enumerate() {
         let title = match row {
@@ -123,11 +117,16 @@ fn strips(scene: &Scene<'_>, has_last: bool) -> Vec<Part> {
             Row::Copies(_) => words.downloaded.to_owned(),
             Row::Latest(shelf, None, _) if *shelf == DRIVES => words.on_kindle.to_owned(),
             Row::Latest(_, None, _) => String::new(),
-            Row::Latest(_, Some(category), _) => match category.kind {
-                CategoryKind::Library if is_new => words.recent(&category.name),
-                CategoryKind::Library | CategoryKind::Genre => category.name.clone(),
-            },
-            Row::Notice(_) => String::new(),
+            Row::Latest(shelf, Some(category), _) => {
+                let name = scene.state.category_name(*shelf, category);
+                let account = scene.state.account(*shelf);
+                let is_new = account.is_some_and(|it| it.kind.tells_what_is_new());
+                match category.kind {
+                    CategoryKind::Library if is_new => words.recent(&name),
+                    CategoryKind::Library | CategoryKind::Genre => name,
+                }
+            }
+            Row::Link | Row::Notice(..) => String::new(),
         };
         let mut push = |columns: &[usize]| {
             strips.push(Part {
@@ -162,8 +161,8 @@ fn draw_strip(
     let Some(row) = state.home.rows.get(strip.row) else {
         return;
     };
-    if let Row::Notice(notice) = row {
-        return tell(paint, scene, top, (strip.row, *notice));
+    if let Some(trouble) = told(scene, row) {
+        return tell(paint, top, &trouble, Action::Choose(strip.row, 0));
     }
     let side = paint.px(SIDE);
     let width = paint.canvas.bounds().width - 2 * side;
@@ -173,12 +172,15 @@ fn draw_strip(
     for (at, &column) in strip.columns.iter().enumerate() {
         let one = match row {
             Row::Started(books) => books.get(column).map(Card::Book),
-            Row::Copies(series) => series.get(column).map(Card::Series),
-            Row::Latest(.., part) => part.series.get(column).map(Card::Series),
-            Row::Notice(_) => None,
+            Row::Copies(series) => series.get(column).map(|it| Card::Series(it, String::new())),
+            Row::Latest(.., part) => part
+                .series
+                .get(column)
+                .map(|it| Card::Series(it, String::new())),
+            Row::Link | Row::Notice(..) => None,
         };
         let place = card_place(paint, at, top + paint.px(HEADING));
-        let action = Action::Choose(strip.row + 1, column);
+        let action = Action::Choose(strip.row, column);
         card(paint, scene, place, &one.unwrap_or(Card::More), 3, action);
     }
 }
@@ -187,7 +189,7 @@ fn draw_strip(
 fn read_last(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>, book: &Book, top: i32) {
     let words = scene.words;
     let side = paint.px(SIDE);
-    let action = Action::Choose(1, 0);
+    let action = Action::Choose(0, 0);
     let place = Rect::new(side, top, paint.px(330), paint.px(489));
     let seen = cover_of(scene, &book.key, Cover::Book(book.key.id.clone()), place);
     paint.cover(place, &seen);
@@ -238,26 +240,32 @@ fn read_last(paint: &mut Painter<'_, Action>, scene: &mut Scene<'_>, book: &Book
     paint.pill((left, button), pill, action);
 }
 
-/// Something for the reader to do.
-fn tell(
-    paint: &mut Painter<'_, Action>,
-    scene: &Scene<'_>,
-    top: i32,
-    (row, notice): (usize, Notice),
-) {
-    let trouble = trouble(notice, scene.words);
+/// What a row asks the reader to do, if it has no cards.
+fn told(scene: &Scene<'_>, row: &Row) -> Option<Trouble> {
+    let (state, words) = (scene.state, scene.words);
+    match row {
+        Row::Link => Some(Trouble {
+            title: words.nothing_to_read.to_owned(),
+            detail: words.how_to_start,
+            answer: words.link_server,
+        }),
+        Row::Notice(server, notice) => {
+            let server = state.server_among(*server);
+            Some(trouble(*notice, server.as_deref(), words))
+        }
+        _ => None,
+    }
+}
+
+fn tell(paint: &mut Painter<'_, Action>, top: i32, trouble: &Trouble, action: Action) {
     let side = paint.px(SIDE);
     let width = paint.canvas.bounds().width - 2 * side;
     let line = paint.look(Size::Heading, BLACK).line;
     let place = Rect::new(side, top, width, line);
-    paint.line(trouble.title, Size::Heading, BLACK, place, Align::Left);
+    paint.line(&trouble.title, Size::Heading, BLACK, place, Align::Left);
     let line = paint.look(Size::Body, FADED).line;
     let mut place = Rect::new(side, place.bottom() + paint.px(12), width, 4 * line);
     place.y += paint.text(trouble.detail, Size::Body, FADED, place);
     let button = (side, place.y + paint.px(28));
-    paint.pill(
-        button,
-        label(trouble.answer, true),
-        Action::Choose(row + 1, 0),
-    );
+    paint.pill(button, label(trouble.answer, true), action);
 }

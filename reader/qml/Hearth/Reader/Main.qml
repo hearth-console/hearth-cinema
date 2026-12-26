@@ -107,11 +107,6 @@ Item {
         onTriggered: root.reader.tick()
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Tokens.bgBase
-    }
-
     Item {
         anchors.fill: parent
         enabled: root.reader.over === Reading.NothingOver && !Updates.open
@@ -121,66 +116,16 @@ Item {
             metrics: root.metrics
         }
 
-        Page {
-            page: Reading.Home
-            sourceComponent: HomeView {
-                reader: root.reader
-                metrics: root.metrics
-                covered: root.covered
-            }
+        Pages {
+            anchors.fill: parent
+            anchors.leftMargin: SafeArea.left
+            anchors.topMargin: SafeArea.top
+            anchors.rightMargin: SafeArea.right
+            anchors.bottomMargin: SafeArea.bottom
+            reader: root.reader
+            metrics: root.metrics
+            covered: root.covered
         }
-
-        Page {
-            page: Reading.Grid
-            sourceComponent: GridPage {
-                reader: root.reader
-                metrics: root.metrics
-                covered: root.covered
-            }
-        }
-
-        Page {
-            page: Reading.Series
-            sourceComponent: SeriesPage {
-                reader: root.reader
-                metrics: root.metrics
-                covered: root.covered
-            }
-        }
-
-        Page {
-            page: Reading.Settings
-            sourceComponent: SettingsPage {
-                reader: root.reader
-                metrics: root.metrics
-                covered: root.covered
-            }
-        }
-
-        Page {
-            page: Reading.Asking
-            sourceComponent: AskingPage {
-                reader: root.reader
-                metrics: root.metrics
-                covered: root.covered
-            }
-        }
-
-        Page {
-            page: Reading.Pages
-            sourceComponent: PagesView {
-                reader: root.reader
-                metrics: root.metrics
-                covered: root.covered
-            }
-        }
-    }
-
-    component Page: ReaderPage {
-        required property int page
-
-        anchors.fill: parent
-        shown: root.reader.page === page
     }
 
     // A book that takes a while to open.
@@ -220,6 +165,20 @@ Item {
         }
     }
 
+    // What is kept here of a server goes away.
+    component ServerLeft: Question {
+        // Kept while the dialog fades out.
+        property var server: ({})
+
+        onShownChanged: if (shown)
+            server = root.reader.servers.chosen
+        details: {
+            if (server.isToldPlaces)
+                return qsTr("Your comics stay on the server, and your place in each of them too. The downloads are removed.");
+            return qsTr("Your comics stay on the server. Your place in each of them and the downloads are removed.");
+        }
+    }
+
     component Removal: Question {
         details: qsTr("To read away from home, download again.")
         answers: [
@@ -252,14 +211,32 @@ Item {
         }
 
         Question {
+            // Kept while the dialog fades out.
+            property var server: ({})
+
+            about: Reading.OfServer
+            onShownChanged: if (shown)
+                server = root.reader.servers.chosen
+            stacked: true
+            title: server.name ?? ""
+            details: server.site ?? ""
+            answers: [qsTr("Close"),
+                //: Gives a server another name.
+                qsTr("Rename"), server.standing === "refused" ? qsTr("Sign in again") : qsTr("Change account"), qsTr("Sign out")]
+        }
+
+        ServerLeft {
             about: Reading.SigningOut
-            title: qsTr("Sign out of your server?")
-            details: {
-                if (root.reader.settings.isToldPlaces)
-                    return qsTr("Your comics stay on the server, and your place in each of them too. The downloads are removed.");
-                return qsTr("Your comics stay on the server. Your place in each of them and the downloads are removed.");
-            }
+            //: %1 is the name of a server.
+            title: qsTr("Sign out of “%1”?").arg(server.name ?? "")
             answers: [qsTr("Cancel"), qsTr("Sign out")]
+        }
+
+        ServerLeft {
+            about: Reading.Replacing
+            //: %1 is the name of a server.
+            title: qsTr("Change the account of “%1”?").arg(server.name ?? "")
+            answers: [qsTr("Cancel"), qsTr("Change account")]
         }
 
         Question {
@@ -368,7 +345,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: root.metrics.marginX
             y: 146 * root.metrics.unit
-            atHome: root.reader.page === Reading.Home && !root.covered
+            atHome: root.reader.root === Reading.Home && root.reader.above === "" && !root.covered
             metrics: root.metrics
         }
     }

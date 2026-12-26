@@ -93,18 +93,24 @@ Item {
         onTriggered: root.browser.passTime()
     }
 
-    Bleed {
-        Rectangle {
-            anchors.fill: parent
-            color: Tokens.bgBase
-        }
-    }
+    Navigation {
+        id: pages
 
-    // The pages of the menu.
-    Item {
         anchors.fill: parent
-        enabled: !root.covered
-        visible: !pages.whole
+        metrics: root.metrics
+        above: {
+            if (root.browser.failed)
+                return "";
+            if (root.browser.depth > 0)
+                return `${root.listing ? "episodes" : "title"} ${root.browser.depth}`;
+            return root.browser.listing ? "values" : "";
+        }
+        kinds: ({
+                title: titlePage,
+                episodes: episodes,
+                values: values
+            })
+        onBackChosen: root.browser.touchBack()
 
         Bleed {
             Backdrop {
@@ -130,7 +136,7 @@ Item {
             metrics: root.metrics
         }
 
-        GridPage {
+        OtherPage {
             page: Browse.Settings
             content: SettingsView {
                 footHeight: menu.footHeight + hints.room
@@ -139,7 +145,7 @@ Item {
             }
         }
 
-        GridPage {
+        OtherPage {
             page: Browse.Search
             content: SearchView {
                 footHeight: root.footHeight
@@ -148,7 +154,7 @@ Item {
             }
         }
 
-        GridPage {
+        OtherPage {
             page: Browse.MyList
             content: Item {
                 PosterGrid {
@@ -164,7 +170,7 @@ Item {
             }
         }
 
-        GridPage {
+        OtherPage {
             page: Browse.Tv
             content: GuideView {
                 browser: root.browser
@@ -197,115 +203,11 @@ Item {
         }
     }
 
-    // A page of the menu without rows: a still picture while it leaves, since what
-    // it shows is already about the next one.
-    component GridPage: Fading {
-        id: gridPage
-
+    // A page of the menu without rows.
+    component OtherPage: MenuPage {
         required property int page
-        required property Component content
 
-        readonly property bool open: root.browser.page === page
-
-        anchors.fill: parent
-        shown: open && !root.browser.failed && !root.empty
-        layer.enabled: true
-        layer.live: shown
-
-        Loader {
-            anchors.fill: parent
-            active: gridPage.open || gridPage.visible
-            sourceComponent: gridPage.content
-        }
-    }
-
-    // The way back of a finger.
-    component Back: BackButton {
-        // Above the names of the pages.
-        y: (root.metrics.upright ? 34 : 24) * root.metrics.unit
-        implicitHeight: (root.metrics.upright ? 88 : 60) * root.metrics.unit
-        metrics: root.metrics
-        onChosen: root.browser.touchBack()
-    }
-
-    // The pages over those of the menu. Each comes as a whole, with its picture and
-    // its way back.
-    Passage {
-        id: pages
-
-        // What scrolls goes on under the bars of the system.
-        anchors.fill: parent
-        anchors.leftMargin: -SafeArea.left
-        anchors.topMargin: -SafeArea.top
-        anchors.rightMargin: -SafeArea.right
-        anchors.bottomMargin: -SafeArea.bottom
-        covers: true
-        showing: {
-            if (root.browser.failed)
-                return "";
-            if (root.browser.depth > 0)
-                return `${root.browser.depth} ${root.listing ? "episodes" : "title"}`;
-            return root.browser.listing ? "values" : "";
-        }
-
-        Scene {
-            id: page
-
-            readonly property bool ofTitle: showing.endsWith("title")
-            readonly property Flickable scroller: loader.item?.scroller ?? null
-
-            ready: (loader.item?.ready ?? true) && backdrop.ready
-            // What takes longer comes in its place later.
-            patience: 200
-            // As the pages of a phone, whose words then do not mix.
-            coming: root.metrics.upright ? Tokens.durationFast : Tokens.durationSlow
-            travel: root.metrics.upright ? 0.1 * width : 0
-
-            Rectangle {
-                anchors.fill: parent
-                color: Tokens.bgBase
-            }
-
-            Backdrop {
-                id: backdrop
-
-                anchors.fill: parent
-                visible: page.ofTitle
-                address: page.ofTitle ? root.title.backdrop ?? "" : ""
-                metrics: root.metrics
-                page: page.scroller
-                seen: page.arrived
-            }
-
-            Item {
-                anchors.fill: parent
-                anchors.leftMargin: SafeArea.left
-                anchors.topMargin: SafeArea.top
-                anchors.rightMargin: SafeArea.right
-                anchors.bottomMargin: SafeArea.bottom
-
-                Loader {
-                    id: loader
-
-                    anchors.fill: parent
-                    sourceComponent: {
-                        if (page.showing === "values")
-                            return values;
-                        return page.ofTitle ? titlePage : episodes;
-                    }
-                }
-
-                TopShade {
-                    visible: root.metrics.upright
-                    metrics: root.metrics
-                    scrolled: page.scroller?.contentY ?? 0
-                }
-
-                Back {
-                    wanted: true
-                }
-            }
-        }
+        showing: root.browser.page === page && !root.browser.failed && !root.empty ? "open" : ""
     }
 
     Component {
@@ -339,11 +241,13 @@ Item {
         }
     }
 
-    Back {
+    BackButton {
         id: back
 
         // The pages have their own.
         wanted: root.browser.failed
+        metrics: root.metrics
+        onChosen: root.browser.touchBack()
     }
 
     // The first time, nothing is on the disk yet.

@@ -16,6 +16,8 @@ pub enum Action {
     Notice,
     /// What is at this row and this column of the page, as the state counts them.
     Choose(usize, usize),
+    /// The page at this place among those of the menu.
+    Top(usize),
     /// Shows what can be done with a book.
     Options(usize),
     /// Asks whether to leave.

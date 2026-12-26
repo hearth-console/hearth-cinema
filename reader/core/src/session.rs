@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use hearth_design::text_entry::Input;
 use hearth_kit::notes::Notes;
+use hearth_kit::servers::Servers;
 use tracing::warn;
 
 use crate::copies::Store;
@@ -15,6 +16,7 @@ use crate::drive::Drives;
 use crate::gallery::{Gallery, Limits};
 use crate::novel::Novels;
 use crate::reading::Habit;
+use crate::server::Account;
 use crate::shelf;
 use crate::shelves::Shelves;
 use crate::state::{DRIVES, News, Page, Preferences, State};
@@ -31,7 +33,7 @@ pub struct Session {
     shelves: Arc<Shelves>,
     novels: Arc<Novels>,
     /// What the threads need, until there is something to hear them.
-    kept: Option<(Kept, Notes<Habit>)>,
+    kept: Option<(Kept, Servers<Account>, Notes<Habit>)>,
     workers: Option<Workers>,
     gallery: Option<Arc<Gallery>>,
     /// How many pixels of the screen there are in each of the view.
@@ -48,11 +50,8 @@ impl Session {
         drives: Arc<Drives>,
         preferences: Preferences,
     ) -> io::Result<Self> {
-        let shelves = Arc::new(Shelves::new(Arc::clone(&drives), store, kept.read()));
-        let account = kept.account().unwrap_or_else(|error| {
-            warn!(%error, "the server has to be linked again");
-            None
-        });
+        let shelves = Arc::new(Shelves::new(Arc::clone(&drives), store, kept.read()?));
+        let servers = kept.servers();
         let preferences = kept
             .preferences()
             .unwrap_or_else(|error| {
@@ -61,16 +60,21 @@ impl Session {
             })
             .unwrap_or(preferences);
         let habits = kept.habits()?;
-        let server = account
-            .map(|account| Ok::<_, io::Error>((shelves.link(&account)?, account)))
-            .transpose()?;
+        let linked = servers.all().iter();
+        let linked = linked.map(|it| Ok((shelves.link(&it.account)?, it.clone())));
+        let linked = linked.collect::<io::Result<Vec<_>>>()?;
+        if servers.are_all()
+            && let Err(error) = shelves.forget_others()
+        {
+            warn!(%error, "books that nobody can read are left on this device");
+        }
         Ok(Self {
-            state: State::new(server, preferences),
+            state: State::new(linked, preferences),
             started: Instant::now(),
             drives,
             novels: Arc::new(Novels::new(Arc::clone(&shelves))),
             shelves,
-            kept: Some((kept, habits)),
+            kept: Some((kept, servers, habits)),
             workers: None,
             gallery: None,
             density: 1.0,
@@ -96,11 +100,13 @@ impl Session {
             }),
         )?);
         self.gallery = Some(Arc::clone(&gallery));
-        if let Some((kept, habits)) = self.kept.take() {
+        if let Some((kept, servers, habits)) = self.kept.take() {
             let shelves = Arc::clone(&self.shelves);
             let novels = Arc::clone(&self.novels);
             let tell = Arc::clone(&tell);
-            self.workers = Some(Workers::start(shelves, novels, kept, habits, tell)?);
+            self.workers = Some(Workers::start(
+                shelves, novels, kept, servers, habits, tell,
+            )?);
         }
         if directories.is_empty() {
             let drives = Arc::clone(&self.drives);
@@ -148,10 +154,14 @@ impl Session {
     }
 
     pub fn learn(&mut self, news: News) {
-        if matches!(news, News::Drives { .. })
-            && let Some(gallery) = &self.gallery
-        {
-            gallery.forget(DRIVES);
+        if let Some(gallery) = &self.gallery {
+            match &news {
+                News::Drives { .. } => gallery.forget(DRIVES),
+                News::Linked { replaced, .. } => {
+                    replaced.iter().for_each(|shelf| gallery.forget(*shelf));
+                }
+                _ => {}
+            }
         }
         self.state.learn(news);
         self.obey();

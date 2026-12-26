@@ -147,6 +147,8 @@ pub struct Reading {
     has_ended: bool,
     /// Which way the strip moves while a direction is held.
     heading: Option<bool>,
+    /// Changes when the pages may have moved on the screen.
+    edition: i32,
     wishes: Vec<Wish>,
 }
 
@@ -183,6 +185,7 @@ impl Reading {
             controls: None,
             has_ended: false,
             heading: None,
+            edition: 0,
             wishes: Vec::new(),
         };
         reading.arrange();
@@ -344,6 +347,11 @@ impl Reading {
         self.spread = self.spread_of(self.page);
         self.zoom = self.zoom.min(self.most_zoom());
         self.keep_in_sight();
+        self.edition = self.edition.wrapping_add(1);
+    }
+
+    pub fn edition(&self) -> i32 {
+        self.edition
     }
 
     /// The page at the middle of the screen, and which point of it, as shares of

@@ -1,4 +1,5 @@
 import QtQuick
+import Hearth.Design
 import Hearth.Kit
 
 // Has a view follow the finger, and go on alone after it, as those of Android.
@@ -10,8 +11,8 @@ FrameAnimation {
     required property Flickable view
 
     property bool across: false
-    // A finger moves the view, or threw it.
-    readonly property bool slides: view.moving || running
+    // A finger moves the view, threw it, or sent it back to its start.
+    readonly property bool slides: view.moving || running || lift.running
     // How far it went already, in whole pixels of the screen.
     property real gone: 0
     // Where it left the view.
@@ -41,9 +42,25 @@ FrameAnimation {
         return across ? view.horizontalOvershoot : view.verticalOvershoot;
     }
 
+    // Sends the view back to its start.
+    function rise(): void {
+        halt();
+        view.cancelFlick();
+        lift.restart();
+    }
+
+    readonly property NumberAnimation lift: NumberAnimation {
+        target: root.view
+        property: "contentY"
+        to: root.view.originY - root.view.topMargin
+        duration: Tokens.durationSlow
+        easing.type: Tokens.easingMove
+    }
+
     // The view stays where it is, or at its end.
     function halt(): void {
         stop();
+        lift.stop();
         const past = pulled();
         // A view that stops at its bounds tells the bound.
         if (past !== 0)
@@ -53,6 +70,7 @@ FrameAnimation {
     // Something else moves the view.
     function yieldView(): void {
         stop();
+        lift.stop();
         if (pulled() !== 0)
             view.returnToBounds();
     }
@@ -148,6 +166,7 @@ FrameAnimation {
         function onPressed(x: real, y: real): void {
             root.replaces = false;
             root.caught = false;
+            root.lift.stop();
             if (!root.running || !root.view.contains(root.view.mapFromItem(null, x, y)))
                 return;
             root.halt();

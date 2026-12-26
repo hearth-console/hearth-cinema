@@ -8,20 +8,27 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use hearth_design::text_entry::Arrangement;
 use hearth_kit::notes::Notes;
 use hearth_reader_core::copier::{Copier, Step};
 use hearth_reader_core::copies::{Copies, Copy, Store};
 use hearth_reader_core::drive::Drives;
+use hearth_reader_core::gallery::{Asked as Picture, Limits, Reply, Subject};
 use hearth_reader_core::marks::{Choice, Marks, Owed};
 use hearth_reader_core::naming::Name;
-use hearth_reader_core::server::{self, Account};
-use hearth_reader_core::shelf::{Book, Category, CategoryKind, Cover, Key, Progress, Shelf, Size};
+use hearth_reader_core::novel::text::Text;
+use hearth_reader_core::server::{self, Account, Places};
+use hearth_reader_core::session::Session;
+use hearth_reader_core::shelf::{
+    Book, Category, CategoryKind, Cover, Key, Progress, Shelf, ShelfId, Size,
+};
 use hearth_reader_core::shelves::Shelves;
-use hearth_reader_core::state::DRIVES;
+use hearth_reader_core::state::{DRIVES, News, Preferences};
+use hearth_reader_core::worker::Kept;
 
 use serde_json::json;
 
@@ -182,7 +189,7 @@ fn a_server_that_leads_elsewhere_does_not_give_the_key_away() -> TestResult {
             komga(first)
         }
     })?;
-    let shelf = server::open(&sign_in(server)?, 1, Path::new("read.json"))?;
+    let shelf = server::open(&sign_in(server)?, 1, &Places::open("read.json".into())?)?;
     shelf.mark("book", PLACE)?;
     is_moved.store(true, Ordering::Relaxed);
     assert!(shelf.mark("book", PLACE).is_err());
@@ -210,7 +217,7 @@ impl Owing {
             shelves: Arc::new(Shelves::new(
                 drives,
                 Store::new(state.path().join("books")),
-                state.path().join("read.json"),
+                Places::open(state.path().join("read.json"))?,
             )),
             state,
         })
@@ -244,7 +251,7 @@ impl Owing {
         let shelf = self.shelves.link(account)?;
         let (done, ended) = mpsc::channel();
         let shelves = Arc::clone(&self.shelves);
-        let marks = Marks::open(self.owed()?, shelves, Box::new(|| ()), done)?;
+        let marks = Marks::open(self.owed()?, shelves, shelf, Box::new(|| ()), done)?;
         read(&marks, &|book| {
             let id = book.to_owned();
             let name = self.shelves.lasting_name(&Key { shelf, id });
@@ -484,8 +491,10 @@ fn a_copied_book_is_read_without_its_server() -> TestResult {
     assert_eq!(copies.states()[&book], Copy::Waiting);
 
     let (tells, told) = mpsc::channel();
+    let (from, kept) = shelves.copied(id).ok_or("no server")?;
     let copier = Copier::start(
-        Arc::clone(shelves),
+        from,
+        kept,
         Box::new(move |_, step| step == Step::UnderWay || tells.send(()).is_ok()),
     )?;
     let within = Duration::from_secs(10);
@@ -512,7 +521,7 @@ fn a_copied_book_is_read_without_its_server() -> TestResult {
     );
     let cover = shelf.cover(&Cover::Series("blake".to_owned()))?;
     assert_eq!(cover, picture("/api/v1/series/blake/thumbnail"));
-    let (found, failure) = shelves.search("bla");
+    let (found, failure) = shelves.search(id, "bla");
     assert!(found.len() == 1 && failure.is_some());
     assert!(shelf.page("book-2", 0).is_err());
 
@@ -565,8 +574,8 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
     assert_eq!(account.kind, server::Kind::Opds);
 
     let state = tempfile::tempdir()?;
-    let places = state.path().join("read.json");
-    let shelf = server::open(&account, 1, &places)?;
+    let places = || Places::open(state.path().join("read.json"));
+    let shelf = server::open(&account, 1, &places()?)?;
     let libraries = shelf.libraries()?;
     assert_eq!(libraries[0].name, "All");
     let series = shelf.latest(Some(&libraries[0]))?.series;
@@ -584,7 +593,7 @@ fn a_catalogue_is_read_from_its_files() -> TestResult {
     // Where the reader is stays here, for when the application starts again.
     let place = Progress { page: 1, ..PLACE };
     shelf.mark(book, place)?;
-    let shelf = server::open(&account, 1, &places)?;
+    let shelf = server::open(&account, 1, &places()?)?;
     let started = shelf.started()?;
     assert_eq!((&started[0].key.id, started[0].progress), (book, place));
     assert_eq!(started[0].pages, 2);
@@ -618,16 +627,10 @@ fn the_password_of_a_catalogue_only_goes_where_it_is() -> TestResult {
 }
 
 /// Copies until nothing is left to tell for a while, or `is_done`.
-fn copy_until(
-    shelves: &Arc<Shelves>,
-    copies: &Copies,
-    is_done: impl Fn(&Copies) -> bool,
-) -> TestResult {
+fn copy_until(shelves: &Shelves, copies: &Copies, is_done: impl Fn(&Copies) -> bool) -> TestResult {
     let (tells, told) = mpsc::channel();
-    let _copier = Copier::start(
-        Arc::clone(shelves),
-        Box::new(move |_, _| tells.send(()).is_ok()),
-    )?;
+    let (from, kept) = shelves.copied(copies.shelf()).ok_or("no server")?;
+    let _copier = Copier::start(from, kept, Box::new(move |_, _| tells.send(()).is_ok()))?;
     while !is_done(copies) {
         told.recv_timeout(Duration::from_secs(10))?;
     }
@@ -830,7 +833,11 @@ fn a_file_is_read_whatever_the_server_says_of_its_version() -> TestResult {
             }
         })?;
         let state = tempfile::tempdir()?;
-        let shelf = server::open(&sign_in(server)?, 1, &state.path().join("read.json"))?;
+        let shelf = server::open(
+            &sign_in(server)?,
+            1,
+            &Places::open(state.path().join("read.json"))?,
+        )?;
         let library = shelf.libraries()?.remove(0);
         let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
         shelf.hold(&book);
@@ -856,7 +863,11 @@ fn what_answers_in_place_of_a_file_is_not_kept() -> TestResult {
         closed_catalogue(asked)
     })?;
     let state = tempfile::tempdir()?;
-    let shelf = server::open(&sign_in(server)?, 1, &state.path().join("read.json"))?;
+    let shelf = server::open(
+        &sign_in(server)?,
+        1,
+        &Places::open(state.path().join("read.json"))?,
+    )?;
     let library = shelf.libraries()?.remove(0);
     let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
     shelf.hold(&book);
@@ -893,7 +904,11 @@ fn a_file_is_only_fetched_where_it_is_read() -> TestResult {
         part(&file, start, end, "")
     })?;
     let state = tempfile::tempdir()?;
-    let shelf = server::open(&sign_in(server)?, 1, &state.path().join("read.json"))?;
+    let shelf = server::open(
+        &sign_in(server)?,
+        1,
+        &Places::open(state.path().join("read.json"))?,
+    )?;
     let library = shelf.libraries()?.remove(0);
     let book = shelf.latest(Some(&library))?.series.remove(0).key.id;
     shelf.hold(&book);
@@ -957,7 +972,11 @@ fn a_pdf_is_read_from_a_drive_and_from_a_server() -> TestResult {
         Some((start, end)) if asked[0].starts_with("get /1 ") => part(&file, start, end, ""),
         _ => closed_catalogue(asked),
     })?;
-    let shelf = server::open(&sign_in(server)?, 1, &state.path().join("read.json"))?;
+    let shelf = server::open(
+        &sign_in(server)?,
+        1,
+        &Places::open(state.path().join("read.json"))?,
+    )?;
     let library = shelf.libraries()?.remove(0);
     let series = shelf.latest(Some(&library))?.series.remove(0);
     check(&*shelf, &series.key.id)
@@ -1025,12 +1044,19 @@ fn a_book_that_the_server_does_not_give_lets_the_others_pass() -> TestResult {
     assert_eq!(here.books.len(), 1);
 
     // Nothing comes back once the reader has signed out.
-    owing.shelves.unlink()?;
+    owing.shelves.unlink(id)?;
+    owing.shelves.forget_others()?;
     assert!(copies.want(&details, &books).is_err());
     copies.put_page(&books[1].id, 0, &picture("late"))?;
     copies.put_novel(&books[1].id, &mut novel)?;
-    let left = fs::read_dir(owing.state.path().join("books"))?;
-    assert_eq!(left.count(), 0);
+    assert!(!place.parent().ok_or("no reader")?.exists());
+    assert!(!books_kept.join(".directory").exists());
+    // The disk is freed on a thread of its own.
+    let limit = Instant::now() + Duration::from_secs(10);
+    while fs::read_dir(&books_kept)?.next().is_some() {
+        assert!(Instant::now() < limit, "something is left");
+        thread::sleep(Duration::from_millis(1));
+    }
     Ok(())
 }
 
@@ -1126,7 +1152,7 @@ fn the_folders_of_a_jellyfin_are_series() -> TestResult {
     assert_eq!(account.kind, server::Kind::Jellyfin);
     // As it is kept from one run to the next.
     let account = serde_json::from_str(&serde_json::to_string(&account)?)?;
-    let shelf = server::open(&account, 1, Path::new(""))?;
+    let shelf = server::open(&account, 1, &Places::open("read.json".into())?)?;
     let libraries = shelf.libraries()?;
     assert_eq!(libraries.len(), 1);
 
@@ -1164,5 +1190,95 @@ fn the_folders_of_a_jellyfin_are_series() -> TestResult {
             ("two", "2", 2, false)
         ]
     );
+    Ok(())
+}
+
+/// Tells whose picture it waited for.
+struct Waiting(ShelfId, Sender<ShelfId>);
+
+impl Reply for Waiting {
+    fn is_wanted(&self) -> bool {
+        true
+    }
+
+    fn finish(self: Box<Self>, _: u32, _: u32, _: &[u8]) {
+        let _ = self.1.send(self.0);
+    }
+}
+
+/// The server that was linked before there could be several is still there, and one
+/// that never answers keeps nobody waiting.
+#[test]
+fn a_server_that_says_nothing_does_not_hold_the_others() -> TestResult {
+    let silent = TcpListener::bind("127.0.0.1:0")?;
+    let (server, _asked) = serve(blake)?;
+    let state = tempfile::tempdir()?;
+    let mut account = serde_json::to_value(sign_in(server)?)?;
+    let file = |name: &str| state.path().join(name);
+    fs::write(file("account.json"), account.to_string())?;
+    let open = || -> Result<Session, Box<dyn std::error::Error>> {
+        let kept = Kept::new(state.path().to_owned());
+        let drives = Arc::new(Drives::new(DRIVES, kept.places()?));
+        let preferences = Preferences {
+            pairs: true,
+            arrangement: Arrangement::Qwerty,
+            text: Text::default(),
+        };
+        let store = Store::new(file("books"));
+        Ok(Session::open(kept, store, drives, preferences)?)
+    };
+    assert_eq!(open()?.state.server_names(), ["Komga"]);
+    assert!(!file("account.json").exists());
+
+    let mut servers: Vec<serde_json::Value> =
+        serde_json::from_slice(&fs::read(file("servers.json"))?)?;
+    account["address"] = json!(format!("http://{}", silent.local_addr()?));
+    servers.insert(0, json!({ "name": null, "account": account }));
+    fs::write(file("servers.json"), serde_json::to_vec(&servers)?)?;
+    let mut session = open()?;
+    let [silent_one, answers] = [0, 1].map(|at| session.state.servers()[at].0);
+    let (tells, told) = mpsc::channel();
+    // More than what works for one server.
+    let empty = tempfile::tempdir()?;
+    let gallery = session.start(
+        vec![empty.path().to_owned()],
+        Limits::default(),
+        Arc::new(move |news| tells.send(news).is_ok()),
+    )?;
+    for _ in 0..8 {
+        session.act(|state| state.reconnect());
+    }
+    let is_there = |news: &News| matches!(news, News::Home(_, shelf, _) if *shelf == answers);
+    while !is_there(&told.recv_timeout(Duration::from_secs(10))?) {}
+
+    // Nor for its covers.
+    let (tells, told) = mpsc::channel();
+    let show = |shelf, id: usize| {
+        let asked = Picture {
+            subject: Subject::Cover(shelf, Cover::Series(id.to_string())),
+            width: 100,
+            rows: None,
+            ink: [0; 3],
+        };
+        gallery.show(asked, Box::new(Waiting(shelf, tells.clone())));
+    };
+    (0..8).for_each(|id| show(silent_one, id));
+    show(answers, 0);
+    assert_eq!(told.recv_timeout(Duration::from_secs(10))?, answers);
+    drop(session);
+
+    // What was copied stays when the list of the servers is damaged.
+    let copy = file("books").join("copy");
+    fs::create_dir_all(&copy)?;
+    fs::write(file("servers.json"), "[")?;
+    assert!(open()?.state.servers().is_empty());
+    assert!(copy.exists());
+    // Nor once the first of them is linked again.
+    fs::write(file("servers.json"), "[]")?;
+    open()?;
+    assert!(copy.exists());
+    fs::remove_file(file("servers.damaged"))?;
+    open()?;
+    assert!(!copy.exists());
     Ok(())
 }

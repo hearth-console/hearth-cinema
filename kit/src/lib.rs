@@ -18,5 +18,6 @@ pub mod notes;
 pub mod owed;
 pub mod readers;
 pub mod releases;
+pub mod servers;
 pub mod words;
 pub mod worker;

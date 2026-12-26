@@ -434,6 +434,7 @@ mod tests {
     use super::*;
     use crate::copies::Store;
     use crate::drive::Drives;
+    use crate::server::Places;
     use crate::shelf::{Cover, Progress, Shelf, Spot};
     use crate::state::DRIVES;
     use hearth_kit::notes::Notes;
@@ -491,7 +492,7 @@ mod tests {
         let shelves = Arc::new(Shelves::new(
             Arc::clone(&drives),
             Store::new(state.path().join("books")),
-            state.path().join("read.json"),
+            Places::open(state.path().join("read.json"))?,
         ));
         let novels = Arc::new(Novels::new(shelves));
         let file = || drives.novel(&book.id);
