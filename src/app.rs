@@ -48,6 +48,8 @@ const CHOICES: &str = "choices.json";
 const DRIVES: &str = "drives.json";
 /// What a server was not told of where its viewers are.
 const OWED: &str = "owed.json";
+/// What the servers are to be told was watched, or not.
+const SAID: &str = "said.json";
 /// The button that confirms.
 const CONFIRM: &str = "confirm.json";
 /// Where the letters of the keyboard stand.
@@ -238,7 +240,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
             let remembered = Remembered {
                 choices: notes(Some(&kept_in), CHOICES).map(|notes| Arc::new(Mutex::new(notes))),
                 places: places.map(Arc::new),
-                owed: notes(Some(&kept_in), OWED).map(|notes| Arc::new(Owed::new(notes))),
+                owed: notes(Some(&kept_in), OWED)
+                    .zip(notes(Some(&kept_in), SAID))
+                    .map(|(places, said)| Arc::new(Owed::new(places, said))),
                 preferences: notes(Some(&kept_in), PREFERENCES),
                 companions: notes(Some(&kept_in), COMPANIONS)
                     .map(|notes| Arc::new(Companions::new(notes))),

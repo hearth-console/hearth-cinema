@@ -119,6 +119,10 @@ impl Search {
         &self.found
     }
 
+    pub fn is_in_found(&self) -> bool {
+        self.part == Part::Found
+    }
+
     /// The library was `before`, and was read again.
     pub fn renew(&mut self, before: &Library, library: &Library) {
         self.people = None;

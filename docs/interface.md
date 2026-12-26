@@ -25,6 +25,8 @@ The same action or state has the same words in every application, and those of H
 | At 45:10, on this device; Page 12, on another device; From the start; At the start; At the end | À 45:10, sur cet appareil ; Page 12, sur un autre appareil ; Depuis le début ; Au début ; À la fin | The answers to “Where do you want to resume?”, when one went on in both places. A novel says how much of it is read: At 40% |
 | Restart | Depuis le début | Starting over |
 | Watch, Read, Listen | Regarder, Lire, Écouter | Starting something, by the application |
+| Mark watched, Watched | Marquer vu, Vu | Under the round button of a page, before and after. An application for books says « lu » |
+| Mark as watched, Mark as unwatched | Marquer comme vu, Marquer comme non vu | In the options of a card, an episode or a season |
 | Download | Télécharger | Copying from a server, to use without it |
 | Cancel the download | Annuler le téléchargement | |
 | Remove the download | Supprimer le téléchargement | |
@@ -93,7 +95,8 @@ An application that a finger can use does all of it by touch, and nothing less w
 
 - **A tap does what A does** on what it touches, whatever had the focus. A tap beside what covers the screen closes nothing by surprise: a dialog waits for one of its buttons.
 - **The first touch hides the focus and the hints**, and the first button pressed brings both back, on what a finger used last.
-- **What does not fit scrolls** under the finger, and only there: no other gesture does anything that a button on the screen does not.
+- **A finger that stays** on a card, an episode or a season does what ≡ does on it: it opens its options.
+- **What does not fit scrolls** under the finger, and only there: no other gesture does anything that a button does not.
 - **Back** is a button at the top left of what is opened from a page of the menu. It goes back one level, as Android's own gesture does; from a page of the menu, that gesture goes to the home, then out.
 - **Quit** is at the end of the line of the title of the settings (`QuitButton`), never beside what is used often. Android has its own gesture for it.
 - **The keyboard of the system** types on a phone or a tablet that runs Android (`SystemField`), with its “Search” or “Done” key. A controller has Hearth's own keyboard, as on a television, and so does a finger where the system has none.

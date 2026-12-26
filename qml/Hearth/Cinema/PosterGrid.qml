@@ -125,6 +125,7 @@ GridView {
 
             Tap {
                 onTapped: root.browser.touch(Browse.GridCard, 0, cell.index)
+                onLongPressed: root.browser.hold(Browse.GridCard, 0, cell.index)
             }
         }
     }

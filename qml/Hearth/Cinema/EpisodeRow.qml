@@ -17,6 +17,7 @@ Item {
     required property WindowMetrics metrics
 
     signal chosen
+    signal held
     signal downloadChosen
 
     // How high the picture is, and then what goes under it.
@@ -24,6 +25,7 @@ Item {
 
     Tap {
         onTapped: root.chosen()
+        onLongPressed: root.held()
     }
 
     component Label: UiText {

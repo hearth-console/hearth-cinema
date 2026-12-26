@@ -41,6 +41,8 @@ Item {
             return Cinema.Confirm;
         case Qt.Key_Escape:
             return Cinema.Back;
+        case Qt.Key_Tab:
+            return Cinema.Menu;
         default:
             return -1;
         }

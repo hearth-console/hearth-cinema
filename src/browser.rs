@@ -5,6 +5,7 @@ mod companion;
 mod downloads;
 mod drive;
 mod list;
+mod marks;
 mod people;
 mod playing;
 mod search;
@@ -697,7 +698,13 @@ impl Browser {
     pub fn handle(mut self: Pin<&mut Self>, device: Device, change: Change) {
         let (Change::Pressed(button) | Change::Released(button)) = change;
         let types = self.linking() && !self.playing();
-        if !types && !BUTTONS.contains(&button) {
+        // The options open over the pages, not over what plays, which may have
+        // come since the button was pressed.
+        let is_released = matches!(change, Change::Released(_));
+        let is_elsewhere = self.playing() || self.linking();
+        let is_options = button == Button::Menu && (is_released || !is_elsewhere);
+        let is_ours = BUTTONS.contains(&button) || is_options;
+        if !types && !is_ours {
             return;
         }
         let asks = self.asks_for_drives();
@@ -714,7 +721,7 @@ impl Browser {
                 .linker
                 .queue(move |linker| linker.handle(device, change));
         }
-        if !BUTTONS.contains(&button) {
+        if !is_ours {
             return;
         }
         let elsewhere = self.playing() || self.linking();
@@ -785,6 +792,7 @@ impl Browser {
             Some(Wish::Remove(videos)) => self.remove_downloads(&videos),
             Some(Wish::List { title, is_listed }) => self.keep_in_list(title, is_listed),
             Some(Wish::SetAside(title)) => self.set_aside(title),
+            Some(Wish::Mark { object, is_watched }) => self.mark(&object, is_watched),
             None => {}
         }
     }

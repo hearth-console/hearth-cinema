@@ -433,14 +433,29 @@ Item {
         confirmsRight: root.confirmsRight
     }
 
+    OptionsDialog {
+        browser: root.browser
+        metrics: root.metrics
+        buttonLabels: root.buttonLabels
+        confirmsRight: root.confirmsRight
+    }
+
+    MarkingDialog {
+        browser: root.browser
+        metrics: root.metrics
+        buttonLabels: root.buttonLabels
+        confirmsRight: root.confirmsRight
+    }
+
     Hints {
         id: hints
 
         footHeight: root.covered ? 0 : menu.footHeight
-        wanted: root.browser.removing === 0 && root.browser.further < 0 && root.browser.places.length === 0 && !root.browser.asksForDrives && !Updates.open
+        wanted: root.browser.removing === 0 && root.browser.further < 0 && root.browser.options < 0 && root.browser.marking === 0 && root.browser.places.length === 0 && !root.browser.asksForDrives && !Updates.open
         buttonLabels: root.buttonLabels
         confirmsRight: root.confirmsRight
         metrics: root.metrics
+        options: root.browser.edition > 0 && root.browser.hasOptions ? qsTr("Options") : ""
         accept: {
             if (root.browser.failed)
                 return qsTr("Try again");

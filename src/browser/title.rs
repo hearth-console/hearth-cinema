@@ -255,6 +255,7 @@ fn view(action: Action) -> ViewAction {
         Action::Download => ViewAction::Download,
         Action::List => ViewAction::List,
         Action::SetAside => ViewAction::SetAside,
+        Action::Watched => ViewAction::Watched,
         Action::More => ViewAction::More,
     }
 }

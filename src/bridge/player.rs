@@ -63,6 +63,8 @@ pub mod ffi {
         Right,
         Confirm,
         Back,
+        /// Opens the options of what has the focus.
+        Menu,
     }
 
     // Positions are seconds, and -1 for none. A length of 0 is not known.

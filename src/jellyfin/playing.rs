@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use jiff::{SignedDuration, Unit};
+use jiff::{SignedDuration, Timestamp, Unit};
 use serde_json::json;
 use tracing::info;
 use ureq::http::header::AUTHORIZATION;
@@ -143,6 +143,35 @@ impl Server {
                 "LastPlayedDate": date,
             }))?;
         Ok(Heard::Told(Mark::new(seconds(position), played)))
+    }
+
+    /// The viewer said at `date` that they have watched this title or video, or
+    /// that they have not. The server does the same with all that it holds.
+    pub fn mark_watched(
+        &self,
+        session: &Session,
+        id: &str,
+        is_watched: bool,
+        date: Timestamp,
+    ) -> Result<()> {
+        let address = self.common.url(&format!("UserPlayedItems/{id}"));
+        let authorization = self.common.authorization(Some(session));
+        let agent = self.common.agent();
+        if is_watched {
+            agent
+                .post(address)
+                .query("userId", &session.viewer)
+                .query("datePlayed", date.to_string())
+                .header(AUTHORIZATION, authorization)
+                .send_empty()?;
+        } else {
+            agent
+                .delete(address)
+                .query("userId", &session.viewer)
+                .header(AUTHORIZATION, authorization)
+                .call()?;
+        }
+        Ok(())
     }
 
     pub fn tell(&self, session: &Session, id: &str, moment: Moment, position: f64) -> Result<()> {

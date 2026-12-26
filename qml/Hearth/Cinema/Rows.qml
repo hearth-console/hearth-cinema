@@ -127,6 +127,7 @@ FocusList {
 
                 Tap {
                     onTapped: root.browser.touch(Browse.TitleCard, line.index, card.index)
+                    onLongPressed: root.browser.hold(Browse.TitleCard, line.index, card.index)
                 }
 
                 Component {

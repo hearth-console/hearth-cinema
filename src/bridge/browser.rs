@@ -88,6 +88,7 @@ pub mod ffi {
         List,
         /// Takes it off what is under way.
         SetAside,
+        Watched,
         /// Opens the menu of the rarer ones.
         More,
     }
@@ -223,6 +224,15 @@ pub mod ffi {
         /// How many copies the viewer is asked to remove, 0 when they are not,
         /// and whether the focus is on the answer that does.
         #[qproperty(i32, removing, READ = removing, NOTIFY = changed)]
+        /// The options of what has the focus are open over the page: the entry
+        /// that has the focus, or -1.
+        #[qproperty(i32, options, READ = options, NOTIFY = changed)]
+        #[qproperty(bool, has_options, cxx_name = "hasOptions", READ = has_options, NOTIFY = changed)]
+        /// The viewer is asked about many episodes: 1 for those of a series, 2
+        /// for those of a season.
+        #[qproperty(i32, marking, READ = marking, NOTIFY = changed)]
+        #[qproperty(bool, marking_watched, cxx_name = "markingWatched", READ = marking_watched, NOTIFY = changed)]
+        #[qproperty(bool, marking_agreed, cxx_name = "markingAgreed", READ = marking_agreed, NOTIFY = changed)]
         #[qproperty(bool, removal_agreed, cxx_name = "removalAgreed", READ = removal_agreed, NOTIFY = changed)]
         /// The two places that the viewer is asked to choose from, on this
         /// device and on another, and the answer that has the focus.
@@ -297,6 +307,14 @@ pub mod ffi {
         #[cxx_name = "downloadsEdition"]
         fn downloads_edition(self: &Browser) -> i32;
         fn removing(self: &Browser) -> i32;
+        fn options(self: &Browser) -> i32;
+        #[cxx_name = "hasOptions"]
+        fn has_options(self: &Browser) -> bool;
+        fn marking(self: &Browser) -> i32;
+        #[cxx_name = "markingWatched"]
+        fn marking_watched(self: &Browser) -> bool;
+        #[cxx_name = "markingAgreed"]
+        fn marking_agreed(self: &Browser) -> bool;
         #[cxx_name = "removalAgreed"]
         fn removal_agreed(self: &Browser) -> bool;
         fn places(self: &Browser) -> QStringList;
@@ -536,6 +554,22 @@ pub mod ffi {
         /// A finger touched this.
         #[qinvokable]
         fn touch(self: Pin<&mut Browser>, spot: Spot, line: i32, place: i32);
+        /// A finger stayed on this.
+        #[qinvokable]
+        fn hold(self: Pin<&mut Browser>, spot: Spot, line: i32, place: i32);
+        /// What the options say of their object, below the entry that closes
+        /// them: 1 for watched, 0 for not.
+        #[qinvokable]
+        #[cxx_name = "optionChoices"]
+        fn option_choices(self: &Browser) -> QList_i32;
+        /// The `name` of what the options are of, or the `season` of one.
+        #[qinvokable]
+        #[cxx_name = "optionAbout"]
+        fn option_about(self: &Browser) -> QMap_QString_QVariant;
+        /// Whether this title was watched.
+        #[qinvokable]
+        #[cxx_name = "isWatched"]
+        fn is_watched(self: &Browser, title: &QString) -> bool;
         /// It asks to go back.
         #[qinvokable]
         #[cxx_name = "touchBack"]

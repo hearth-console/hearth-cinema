@@ -63,6 +63,11 @@ impl Places {
         lock(&self.notes).of(video)
     }
 
+    /// The viewer says that they have watched this video, or not.
+    pub fn mark(&self, video: &str, is_watched: bool) {
+        self.put(video, is_watched.then(Place::at_the_end));
+    }
+
     fn put(&self, video: &str, place: Option<Place>) {
         lock(&self.notes).put(video, place);
         let notes = Arc::clone(&self.notes);

@@ -12,7 +12,7 @@ use hearth_cinema::companions::Companions;
 use hearth_cinema::jellyfin::{APPLICATION, Server, Session};
 use hearth_cinema::language::Language;
 use hearth_cinema::library::{Kind, People, Watched};
-use hearth_cinema::owed::{LeftHere, Mark, Owed};
+use hearth_cinema::owed::{LeftHere, Mark, Owed, Said};
 use hearth_cinema::pictures::{self, Origin, Picture};
 use hearth_cinema::places::Place;
 use hearth_cinema::playback::Dial;
@@ -22,6 +22,7 @@ use hearth_cinema::tracks::{Choice, List, Purpose, Row, TastedSubtitles, Tracks,
 use hearth_kit::jellyfin::Account;
 use hearth_kit::notes::Notes;
 use hearth_kit::worker::Worker;
+use jiff::Timestamp;
 use serde_json::{Value, json};
 
 #[path = "../kit/tests/server/mod.rs"]
@@ -492,7 +493,62 @@ fn the_server_is_told_where_the_viewer_is_and_then_where_they_stopped() -> TestR
 }
 
 fn owed(file: &Path) -> std::io::Result<Arc<Owed>> {
-    Ok(Arc::new(Owed::new(Notes::open(file.to_owned())?)))
+    let said = Notes::open(file.with_file_name("said.json"))?;
+    Ok(Arc::new(Owed::new(Notes::open(file.to_owned())?, said)))
+}
+
+#[test]
+fn what_was_watched_is_told_before_the_places_that_came_after() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let file = directory.path().join("owed.json");
+    let owed = owed(&file)?;
+    let session = session()?;
+    let said = |id: &str, is_watched, second, seen| {
+        let said = Said {
+            is_watched,
+            date: Timestamp::from_second(second).unwrap_or_default(),
+            seen,
+            is_series: id == "series",
+        };
+        [(id.to_owned(), said)]
+    };
+    note(&owed, 300.0, 90.0)?;
+    let videos = ["film".to_owned()];
+    owed.mark(&session, &said("series", true, 1, None), &videos);
+    owed.mark(&session, &said("other", false, 2, None), &[]);
+    // Someone has gone on with this one since.
+    owed.mark(
+        &session,
+        &said("passed", false, 3, Some(Mark::Watched)),
+        &[],
+    );
+    assert_eq!(left_owed(&file)?, [], "the place before counts no more");
+
+    // Nothing answers there.
+    let gone = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
+    owed.tell(&Server::new(&format!("http://{gone}"), "device"), &session);
+    let (sender, told) = mpsc::channel();
+    let address = serve(move |request| {
+        // Only what is watched has a date.
+        let is_watched = request.query.contains("datePlayed=");
+        if request.path == "/UserItems/passed/UserData" {
+            return (200, json!({ "PlaybackPositionTicks": 100 }));
+        }
+        if request.path.starts_with("/UserPlayedItems/") {
+            let _ = sender.send((request.path.clone(), is_watched));
+        }
+        (200, json!({}))
+    })?;
+    let server = Server::new(&address, "device");
+    owed.tell(&server, &session);
+    owed.tell(&server, &session);
+    let expected = [
+        ("/UserPlayedItems/series", true),
+        ("/UserPlayedItems/other", false),
+    ]
+    .map(|(path, is_watched)| (path.to_owned(), is_watched));
+    assert_eq!(told.try_iter().collect::<Vec<_>>(), expected);
+    Ok(())
 }
 
 /// Watches a film that lasts 1000 seconds, and leaves it.

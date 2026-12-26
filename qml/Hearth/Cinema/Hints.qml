@@ -9,6 +9,8 @@ HintBar {
     // Empty for a button that does nothing, or needs no word.
     required property string accept
     required property string back
+    // Of what has the focus; empty when it has none.
+    property string options
 
     // There is something to tell.
     property bool wanted: true
@@ -24,6 +26,10 @@ HintBar {
     anchors.right: parent.right
     anchors.rightMargin: metrics.marginX
     hints: [
+        {
+            button: HintBar.Menu,
+            label: root.options
+        },
         {
             button: HintBar.Back,
             label: root.back

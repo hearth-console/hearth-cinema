@@ -8,7 +8,7 @@ use std::ops::Range;
 use hearth_controller::buttons::Button;
 
 use crate::home::{MOST_ALIKE, alike};
-use crate::library::{EpisodeVideo, Kind, Library, Started, Title, seasons};
+use crate::library::{EpisodeVideo, Kind, Library, Object, Started, Title, seasons};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -20,6 +20,8 @@ pub enum Action {
     Download,
     /// Puts the title in the list of the viewer, or takes it off.
     List,
+    /// Says that the title was watched, or not.
+    Watched,
     /// Takes the title off what is under way.
     SetAside,
     /// Opens the menu of the rarer ones.
@@ -60,6 +62,11 @@ pub enum Outcome {
     },
     /// Do not remind the viewer to go on with this title.
     SetAside(String),
+    /// Say that this was watched, or not.
+    Mark {
+        object: Object,
+        is_watched: bool,
+    },
     /// Copy these videos to the console, or remove the copies.
     Download(Vec<Started>),
 }
@@ -295,6 +302,7 @@ impl TitlePage {
             ),
             // Not before the others, or it would take a press meant for them.
             (Action::List, next.is_some() || self.settled),
+            (Action::Watched, next.is_some() || self.settled),
             (Action::SetAside, library.reminds_of(&self.title)),
         ]
         .into_iter()
@@ -376,19 +384,53 @@ impl TitlePage {
                 is_listed: !library.title(&self.title)?.is_listed,
             }),
             Action::More => {
-                self.further = Some(Further {
-                    actions: self.offered_further(library),
-                    place: 0,
-                });
+                self.open_further(library);
                 None
+            }
+            Action::Watched => {
+                let object = Object::Title(self.title.clone());
+                let (is_watched, _) = library.can_mark(&object);
+                Some(Outcome::Mark { object, is_watched })
             }
             Action::SetAside => Some(Outcome::SetAside(self.title.clone())),
         }
     }
 
+    /// Opens the menu of the other actions, when there is one.
+    pub fn open_further(&mut self, library: &Library) {
+        let actions = self.offered_further(library);
+        if !actions.is_empty() {
+            self.further = Some(Further { actions, place: 0 });
+        }
+    }
+
+    pub fn close_further(&mut self) -> bool {
+        self.further.take().is_some()
+    }
+
+    /// What has the focus of which the options can be opened, below the
+    /// actions.
+    pub fn focused(&self, library: &Library) -> Option<Object> {
+        let title = self.title.clone();
+        let episodes = library.episodes(&title);
+        let episode = episodes.get(self.episode(library));
+        match self.part {
+            Part::Actions => None,
+            Part::Alike => self.alike.get(self.column).cloned().map(Object::Title),
+            Part::Seasons => {
+                let season = episode?.episode.season;
+                Some(Object::Season { title, season })
+            }
+            Part::Episodes => {
+                let video = episode?.video.clone();
+                Some(Object::Episode { title, video })
+            }
+        }
+    }
+
     /// False when it leaves the page.
     pub fn back(&mut self) -> bool {
-        if self.further.take().is_some() {
+        if self.close_further() {
             return true;
         }
         let is_inside = self.is_listing();
@@ -753,7 +795,12 @@ mod tests {
         let mut page = TitlePage::new(&library, "series".to_owned());
         assert_eq!(
             page.actions(&library),
-            [Action::Play, Action::ListEpisodes, Action::List]
+            [
+                Action::Play,
+                Action::ListEpisodes,
+                Action::List,
+                Action::Watched
+            ]
         );
         assert_eq!(
             played(page.confirm(&library)),
@@ -833,7 +880,10 @@ mod tests {
 
         leave(&mut library, None);
         page.settle(&library);
-        assert_eq!(page.actions(&library)[page.action(&library)], Action::List);
+        assert_eq!(
+            page.actions(&library)[page.action(&library)],
+            Action::Watched
+        );
         Ok(())
     }
 
@@ -845,7 +895,7 @@ mod tests {
         let mut page = TitlePage::new(&library, "series".to_owned());
         assert!(page.actions(&library).is_empty());
         page.settle(&library);
-        assert_eq!(page.actions(&library), [Action::List]);
+        assert_eq!(page.actions(&library), [Action::List, Action::Watched]);
         for is_listed in [true, false] {
             let title = "series".to_owned();
             let expected = Outcome::List { title, is_listed };
@@ -946,7 +996,7 @@ mod tests {
         leave(&mut library, Some(300.0));
         page.renew(&library, &library);
         let focused = page.actions(&library)[page.action(&library)];
-        assert_eq!(focused, Action::List, "More had the focus before");
+        assert_eq!(focused, Action::Watched, "More had the focus before");
         assert!(!page.renew(&library, &Library::default()));
         let title = page.title().to_owned();
         let twin = Title {

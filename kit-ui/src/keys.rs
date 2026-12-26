@@ -73,7 +73,8 @@ pub fn key(code: i32) -> Option<Key> {
         103 => Key::Button(Button::Next),
         104 => Key::Button(Button::LeftTrigger),
         105 => Key::Button(Button::RightTrigger),
-        108 => Key::Button(Button::Menu),
+        // Start, or the menu key of a remote.
+        82 | 108 => Key::Button(Button::Menu),
         85 => Key::Command(Command::PlayOrPause),
         126 => Key::Command(Command::Play),
         // Pause and stop: only going back leaves it.

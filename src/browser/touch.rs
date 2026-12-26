@@ -1,6 +1,7 @@
 //! What a finger does on the pages of titles.
 
 use std::pin::Pin;
+use std::time::Duration;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
@@ -8,9 +9,7 @@ use cxx_qt_lib::QString;
 use crate::bridge::browser::ffi::{Browser, Spot as ViewSpot};
 #[cfg(target_os = "android")]
 use crate::bridge::{linker::ffi::Linker, player::ffi::Player};
-#[cfg(target_os = "android")]
-use crate::browse::Browse;
-use crate::browse::{Page, Spot};
+use crate::browse::{Browse, Page, Spot, Wish};
 use crate::title_page::{Aim, Target};
 
 fn spot(spot: ViewSpot, line: usize, place: usize) -> Option<Spot> {
@@ -48,6 +47,21 @@ fn spot(spot: ViewSpot, line: usize, place: usize) -> Option<Spot> {
 
 impl Browser {
     pub fn touch(self: Pin<&mut Self>, spot: ViewSpot, line: i32, place: i32) {
+        self.finger(spot, line, place, Browse::touch);
+    }
+
+    /// A finger stayed on this.
+    pub fn hold(self: Pin<&mut Self>, spot: ViewSpot, line: i32, place: i32) {
+        self.finger(spot, line, place, Browse::hold);
+    }
+
+    fn finger(
+        self: Pin<&mut Self>,
+        spot: ViewSpot,
+        line: i32,
+        place: i32,
+        act: fn(&mut Browse, Spot, Duration) -> Option<Wish>,
+    ) {
         let at = |place| usize::try_from(place).ok();
         let spot = at(line)
             .zip(at(place))
@@ -56,7 +70,7 @@ impl Browser {
             return;
         };
         if self.takes_touch() {
-            self.browse(|browse, now| browse.touch(spot, now));
+            self.browse(|browse, now| act(browse, spot, now));
         }
     }
 
@@ -107,7 +121,7 @@ impl Browser {
     /// Goes back, without a stop at the menu.
     pub fn touch_back(self: Pin<&mut Self>) {
         if self.takes_touch() {
-            self.browse(crate::browse::Browse::touch_back);
+            self.browse(Browse::touch_back);
         } else if self.failed() {
             self.left();
         }

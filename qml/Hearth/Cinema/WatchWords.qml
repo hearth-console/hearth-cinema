@@ -18,6 +18,23 @@ QtObject {
             qsTr("Watch %1")).arg(place);
     }
 
+    // What says that something was watched, or not.
+    function mark(watched: bool): string {
+        return watched ? qsTr("Mark as watched") : qsTr("Mark as unwatched");
+    }
+
+    // The season of this number, 0 for the specials, or none.
+    function season(number: var): string {
+        if (number === undefined)
+            //: The episodes of a series that belong to no season.
+            return qsTr("Other episodes");
+        if (number === 0)
+            //: The episodes of a series outside of its seasons.
+            return qsTr("Specials");
+        //: The number of a season.
+        return qsTr("Season %1").arg(number);
+    }
+
     // What is in the menu of a title, of Browse.Action.
     function further(action: int): string {
         if (action === Browse.Restart)
